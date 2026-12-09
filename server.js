@@ -1,0 +1,329 @@
+"use strict";
+/* ============================================================
+   TradeFree server — sayt + API (hisoblar, profillar, e'lonlar)
+   Hech qanday tashqi paket kerak emas: faqat Node.js (>=18)
+   Ishga tushirish:  node server.js     (PORT env bilan o'zgaradi)
+   Ma'lumotlar: data.json faylida (avtomatik yaratiladi).
+   Admin: ADMIN_EMAIL / ADMIN_PASS env (standart: admin@tradefree.uz / admin123)
+============================================================ */
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || "0.0.0.0";
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "admin@tradefree.uz").toLowerCase();
+const ADMIN_PASS = process.env.ADMIN_PASS || "admin123";
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MIME = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon",
+  ".md": "text/plain; charset=utf-8", ".txt": "text/plain; charset=utf-8"
+};
+
+/* ---------- DB ---------- */
+let db = { users: {}, announcements: [], meta: {} };
+function loadDB() {
+  try { db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) {}
+  if (!db.users || typeof db.users !== "object") db.users = {};
+  if (!Array.isArray(db.announcements)) db.announcements = [];
+  if (!db.meta || typeof db.meta !== "object") db.meta = {};
+  if (!db.meta.secret) db.meta.secret = crypto.randomBytes(32).toString("hex");
+}
+function saveDB() {
+  const tmp = DATA_FILE + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  fs.renameSync(tmp, DATA_FILE);
+}
+function hashPass(pw, salt) { return crypto.scryptSync(String(pw), salt, 64).toString("hex"); }
+function makeUser(name, email, password, profile, role) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  return { name, email, salt, hash: hashPass(password, salt), role: role || "user", createdAt: Date.now(), profile: profile || null };
+}
+function seedAdmin() {
+  if (!db.users[ADMIN_EMAIL]) {
+    db.users[ADMIN_EMAIL] = makeUser("Administrator", ADMIN_EMAIL, ADMIN_PASS, null, "admin");
+    console.log("[admin] yaratildi:", ADMIN_EMAIL);
+    if (!process.env.ADMIN_PASS) console.warn("[admin]⚠️ ADMIN_PASS belgilanmagan — default parol ishlatilmoqda! Productionda env bilan o'zgartiring.");
+  }
+}
+function publicUser(u) { return { name: u.name, email: u.email, role: u.role || "user", createdAt: u.createdAt, profile: u.profile || null }; }
+function countDrawings(profile) {
+  if (!profile || !profile.drawingsBySymbol) return 0;
+  return Object.values(profile.drawingsBySymbol).reduce((a, arr) => a + (Array.isArray(arr) ? arr.length : 0), 0);
+}
+function signToken(email) {
+  const payload = Buffer.from(JSON.stringify({ email, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 })).toString("base64url");
+  const sig = crypto.createHmac("sha256", db.meta.secret).update(payload).digest("hex");
+  return payload + "." + sig;
+}
+function verifyToken(token) {
+  try {
+    const parts = String(token || "").split(".");
+    if (parts.length !== 2) return null;
+    const [payload, sig] = parts;
+    const exp = crypto.createHmac("sha256", db.meta.secret).update(payload).digest("hex");
+    if (sig.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return null;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString());
+    if (!data.exp || data.exp < Date.now()) return null;
+    return db.users[data.email] || null;
+  } catch (e) { return null; }
+}
+function checkPass(u, pw) {
+  if (u.salt && u.hash) {
+    const h = hashPass(pw, u.salt);
+    return h.length === u.hash.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(u.hash));
+  }
+  if (u.passHash) { // lokal (brauzer) hisobdan ko'chirilgan eski yozuv — tekshirib, scryptga yangilaymiz
+    const legacy = crypto.createHash("sha256").update(u.email + "::" + pw).digest("hex");
+    if (legacy === u.passHash) {
+      const salt = crypto.randomBytes(16).toString("hex");
+      u.salt = salt; u.hash = hashPass(pw, salt);
+      delete u.passHash;
+      saveDB();
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
+function validProfile(p) {
+  if (p === null || p === undefined) return true;
+  if (typeof p !== "object" || Array.isArray(p)) return false;
+  try { return JSON.stringify(p).length < 600000; } catch (e) { return false; }
+}
+
+/* ---------- HTTP helpers ---------- */
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS"
+  });
+  res.end(body);
+}
+function sendErr(res, status, msg, code) { sendJson(res, status, { error: msg, code: code || null }); }
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", c => {
+      size += c.length;
+      if (size > 5 * 1024 * 1024) { reject(new Error("body too large")); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      if (!raw) return resolve({});
+      try { resolve(JSON.parse(raw)); } catch (e) { reject(new Error("bad json")); }
+    });
+    req.on("error", reject);
+  });
+}
+function authUser(req) {
+  const h = req.headers.authorization || "";
+  if (h.startsWith("Bearer ")) return verifyToken(h.slice(7).trim());
+  return null;
+}
+const loginHits = new Map();
+function loginLimited(ip) {
+  const now = Date.now();
+  const arr = (loginHits.get(ip) || []).filter(t => now - t < 60000);
+  arr.push(now);
+  loginHits.set(ip, arr);
+  return arr.length > 15;
+}
+
+/* ---------- API ---------- */
+async function handleApi(req, res, url) {
+  const m = req.method;
+  const p = url.pathname;
+
+  if (m === "OPTIONS") { sendJson(res, 204, {}); return; }
+
+  if (m === "GET" && p === "/api/health") return sendJson(res, 200, { ok: true, mode: "server" });
+
+  if (m === "POST" && p === "/api/register") {
+    const b = await readBody(req).catch(() => null);
+    if (!b) return sendErr(res, 400, "Noto'g'ri ma'lumot");
+    const name = String(b.name || "").trim();
+    const email = String(b.email || "").trim().toLowerCase();
+    const pass = String(b.password || "");
+    if (name.length < 2) return sendErr(res, 400, "Ism kamida 2 harf bo'lsin");
+    if (!EMAIL_RE.test(email)) return sendErr(res, 400, "Emailni to'g'ri kiriting");
+    if (pass.length < 6) return sendErr(res, 400, "Parol kamida 6 belgi bo'lsin");
+    if (!validProfile(b.profile)) return sendErr(res, 400, "Profil formati noto'g'ri");
+    if (db.users[email]) return sendErr(res, 409, "Bu email bilan hisob allaqachon bor", "EXISTS");
+    const role = email === ADMIN_EMAIL ? "admin" : "user";
+    db.users[email] = makeUser(name, email, pass, b.profile || null, role);
+    saveDB();
+    return sendJson(res, 201, { token: signToken(email), user: publicUser(db.users[email]) });
+  }
+
+  if (m === "POST" && p === "/api/login") {
+    const ip = req.socket.remoteAddress || "unknown";
+    if (loginLimited(ip)) return sendErr(res, 429, "Juda ko'p urinish. Bir daqiqa kuting.", "RATE");
+    const b = await readBody(req).catch(() => null);
+    if (!b) return sendErr(res, 400, "Noto'g'ri ma'lumot");
+    const email = String(b.email || "").trim().toLowerCase();
+    const pass = String(b.password || "");
+    const u = db.users[email];
+    if (!u) return sendErr(res, 401, "Foydalanuvchi topilmadi", "NO_USER");
+    if (!checkPass(u, pass)) return sendErr(res, 401, "Parol noto'g'ri", "BAD_PASS");
+    return sendJson(res, 200, { token: signToken(email), user: publicUser(u) });
+  }
+
+  if (m === "GET" && p === "/api/profile") {
+    const u = authUser(req);
+    if (!u) return sendErr(res, 401, "Token yaroqsiz yoki muddati tugagan", "UNAUTHORIZED");
+    return sendJson(res, 200, { user: publicUser(u) });
+  }
+
+  if (m === "PUT" && p === "/api/profile") {
+    const u = authUser(req);
+    if (!u) return sendErr(res, 401, "Token yaroqsiz", "UNAUTHORIZED");
+    const b = await readBody(req).catch(() => null);
+    if (!b || !validProfile(b.profile)) return sendErr(res, 400, "Profil formati noto'g'ri yoki juda katta");
+    u.profile = b.profile;
+    saveDB();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (m === "GET" && p === "/api/announcements") {
+    const u = authUser(req);
+    const visible = db.announcements.filter(a => !a.target || (u && a.target === u.email));
+    return sendJson(res, 200, { announcements: visible });
+  }
+
+  if (m === "POST" && p === "/api/announcements") {
+    const u = authUser(req);
+    if (!u || u.role !== "admin") return sendErr(res, 403, "Faqat administrator yubora oladi", "FORBIDDEN");
+    const b = await readBody(req).catch(() => null);
+    if (!b) return sendErr(res, 400, "Noto'g'ri ma'lumot");
+    const title = String(b.title || "").trim();
+    const body = String(b.body || "").trim();
+    if (!title || !body) return sendErr(res, 400, "Sarlavha va matn majburiy");
+    const type = ["info", "warning", "promo"].includes(b.type) ? b.type : "info";
+    let target = null;
+    if (b.target) {
+      target = String(b.target).trim().toLowerCase();
+      if (!db.users[target]) return sendErr(res, 400, "Bunday foydalanuvchi topilmadi", "NO_USER");
+    }
+    const ann = { id: "a" + Date.now() + Math.floor(Math.random() * 999), title, body, type, target, createdAt: Date.now(), author: u.name };
+    db.announcements.unshift(ann);
+    saveDB();
+    return sendJson(res, 201, { announcement: ann });
+  }
+
+  const annDel = p.match(/^\/api\/announcements\/(.+)$/);
+  if (m === "DELETE" && annDel) {
+    const u = authUser(req);
+    if (!u || u.role !== "admin") return sendErr(res, 403, "Faqat administrator", "FORBIDDEN");
+    const id = decodeURIComponent(annDel[1]);
+    db.announcements = db.announcements.filter(a => a.id !== id);
+    saveDB();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (m === "GET" && p === "/api/admin/users") {
+    const u = authUser(req);
+    if (!u || u.role !== "admin") return sendErr(res, 403, "Faqat administrator", "FORBIDDEN");
+    const rows = Object.values(db.users).map(x => ({
+      name: x.name, email: x.email, role: x.role || "user", createdAt: x.createdAt,
+      drawingsCount: countDrawings(x.profile),
+      profile: { symbol: x.profile && x.profile.symbol || null, tf: x.profile && x.profile.tf || null }
+    }));
+    return sendJson(res, 200, { users: rows });
+  }
+
+  const userMatch = p.match(/^\/api\/admin\/users\/(.+?)(?:\/reset-password)?$/);
+  if (userMatch && p.startsWith("/api/admin/users/")) {
+    const u = authUser(req);
+    if (!u || u.role !== "admin") return sendErr(res, 403, "Faqat administrator", "FORBIDDEN");
+    const email = decodeURIComponent(userMatch[1]).toLowerCase();
+    const target = db.users[email];
+    if (!target) return sendErr(res, 404, "Foydalanuvchi topilmadi", "NO_USER");
+    if (m === "DELETE" && !p.includes("reset-password")) {
+      if (email === u.email) return sendErr(res, 400, "O'zingizni o'chira olmaysiz", "SELF");
+      delete db.users[email];
+      saveDB();
+      return sendJson(res, 200, { ok: true });
+    }
+    if (m === "POST" && p.includes("reset-password")) {
+      const b = await readBody(req).catch(() => null);
+      const np = String((b && b.newPassword) || "");
+      if (np.length < 6) return sendErr(res, 400, "Parol kamida 6 belgi bo'lsin");
+      const salt = crypto.randomBytes(16).toString("hex");
+      target.salt = salt;
+      target.hash = hashPass(np, salt);
+      delete target.passHash;
+      saveDB();
+      return sendJson(res, 200, { ok: true });
+    }
+  }
+
+  if (m === "GET" && p === "/api/admin/backup") {
+    const u = authUser(req);
+    if (!u || u.role !== "admin") return sendErr(res, 403, "Faqat administrator", "FORBIDDEN");
+    return sendJson(res, 200, { app: "TradeFree", v: 1, exportedAt: new Date().toISOString(), users: db.users, announcements: db.announcements });
+  }
+
+  if (m === "POST" && p === "/api/admin/import") {
+    const u = authUser(req);
+    if (!u || u.role !== "admin") return sendErr(res, 403, "Faqat administrator", "FORBIDDEN");
+    const b = await readBody(req).catch(() => null);
+    if (!b || typeof b.users !== "object" || !b.users || Array.isArray(b.users)) return sendErr(res, 400, "Import formati noto'g'ri");
+    const clean = {};
+    Object.entries(b.users).forEach(([em, rec]) => {
+      if (rec && typeof rec === "object" && (rec.salt || rec.passHash || rec.hash)) {
+        const email = String(rec.email || em).toLowerCase();
+        clean[email] = Object.assign({}, rec, { email });
+      }
+    });
+    if (!Object.keys(clean).length) return sendErr(res, 400, "Import faylida foydalanuvchilar topilmadi");
+    db.users = clean;
+    db.announcements = Array.isArray(b.announcements) ? b.announcements : [];
+    saveDB();
+    return sendJson(res, 200, { ok: true, users: Object.keys(clean).length });
+  }
+
+  return sendErr(res, 404, "API topilmadi", "NOT_FOUND");
+}
+
+/* ---------- server ---------- */
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://localhost");
+    if (url.pathname.startsWith("/api/")) { await handleApi(req, res, url); return; }
+
+    // statik fayllar
+    let rel = decodeURIComponent(url.pathname);
+    if (rel === "/") rel = "/index.html";
+    const filePath = path.normalize(path.join(__dirname, rel));
+    if (!filePath.startsWith(__dirname)) { res.writeHead(403); res.end("Forbidden"); return; }
+    const base = path.basename(filePath);
+    if (base === "data.json" || base.endsWith(".tmp") || base === "server.js" || base === "package.json" || base.startsWith(".")) {
+      res.writeHead(404); res.end("Not found"); return;
+    }
+    fs.readFile(filePath, (err, data) => {
+      if (err) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Not found"); return; }
+      res.writeHead(200, { "Content-Type": MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream" });
+      res.end(data);
+    });
+  } catch (e) {
+    console.error(e);
+    try { sendErr(res, 500, "Server xatosi"); } catch (_) {}
+  }
+});
+
+loadDB();
+seedAdmin();
+saveDB();
+server.listen(PORT, HOST, () => {
+  console.log("TradeFree server: http://localhost:" + PORT + "  (API: /api/health)");
+});

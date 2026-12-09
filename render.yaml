@@ -1,0 +1,12 @@
+# TradeFree — Render Blueprint (New Web Service > shu repo > Apply)
+services:
+  - type: web
+    name: tradefree
+    runtime: node
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: ADMIN_EMAIL
+        value: admin@tradefree.uz
+      - key: ADMIN_PASS
+        sync: false   # deploy paytida Render sizdan kuchli parol so'raydi

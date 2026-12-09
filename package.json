@@ -1,0 +1,12 @@
+{
+  "name": "tradefree",
+  "version": "1.0.0",
+  "description": "TradeFree — TradingView uslubidagi bepul grafik sayti (server + sinxronizatsiya)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

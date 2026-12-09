@@ -1,0 +1,2852 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>TradeFree — Bepul TradingView Kloni</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#131722; --panel:#1c2030; --panel2:#1e222d; --border:#2a2e39; --border2:#363c4e;
+    --text:#d1d4dc; --muted:#787b86; --muted2:#9598a1; --blue:#2962ff; --blueH:#1e53e5;
+    --green:#089981; --red:#f23645; --orange:#ff9800; --yellow:#f5c542;
+  }
+  html,body{height:100%}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;font-size:13px}
+  button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  input{font-family:inherit}
+  ::-webkit-scrollbar{width:9px;height:9px} ::-webkit-scrollbar-thumb{background:#363c4e;border-radius:6px;border:2px solid var(--bg)} ::-webkit-scrollbar-track{background:transparent}
+  .hidden{display:none!important}
+
+  /* ---------- TOP BAR ---------- */
+  #topbar{height:48px;background:var(--panel2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 10px;position:relative;z-index:60}
+  .logo{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+  .logo .lg-badge{width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#2962ff,#089981);display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+  .logo small{color:var(--green);font-size:10px;font-weight:700;border:1px solid var(--green);border-radius:4px;padding:1px 5px;letter-spacing:.5px}
+  .tb-sep{width:1px;height:26px;background:var(--border);flex:none}
+  #searchWrap{position:relative;width:min(340px,32vw)}
+  #symbolSearch{width:100%;height:34px;background:#131722;border:1px solid var(--border2);border-radius:6px;color:var(--text);padding:0 30px 0 32px;font-size:13px;outline:none}
+  #symbolSearch:focus{border-color:var(--blue)}
+  #searchWrap .s-ico{position:absolute;left:9px;top:8px;color:var(--muted);pointer-events:none}
+  #searchWrap .s-key{position:absolute;right:8px;top:8px;color:var(--muted);border:1px solid var(--border2);border-radius:4px;font-size:10px;padding:0 4px;pointer-events:none}
+  #searchDrop{position:absolute;top:40px;left:0;width:380px;max-width:90vw;background:var(--panel);border:1px solid var(--border2);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.55);overflow:hidden}
+  #searchDrop .row{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer}
+  #searchDrop .row:hover{background:#262b3a}
+  .sym-ico{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;flex:none}
+  .row .nm{font-weight:700}.row .ds{color:var(--muted);font-size:11px}
+  .row .pr{margin-left:auto;text-align:right}.row .pr b{font-size:12px}.row .pr span{display:block;font-size:11px}
+  .tb-btn{height:34px;padding:0 11px;border-radius:6px;display:inline-flex;align-items:center;gap:6px;color:var(--text);white-space:nowrap}
+  .tb-btn:hover{background:#2a2e39}
+  .tb-btn.active{background:#262b3a;color:#fff;box-shadow:inset 0 0 0 1px var(--border2)}
+  .tb-btn.blue{background:var(--blue);color:#fff;font-weight:600}
+  .tb-btn.blue:hover{background:var(--blueH)}
+  .tb-btn .live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(8,153,129,.6);animation:pulse 1.8s infinite}
+  @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(8,153,129,0)}100%{box-shadow:0 0 0 0 rgba(8,153,129,0)}}
+  #headPriceBox{display:flex;flex-direction:column;line-height:1.15;min-width:118px}
+  #headPriceBox .p1{font-size:14px;font-weight:700}
+  #headPriceBox .p2{font-size:11px}
+  .up{color:#26a69a}.dn{color:#ef5350}
+  .avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#2962ff,#7b2ff7);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex:none;cursor:pointer}
+  .spacer{flex:1}
+
+  /* dropdown panels */
+  .drop{position:absolute;background:var(--panel);border:1px solid var(--border2);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.55);padding:6px;min-width:230px;z-index:80}
+  .drop h4{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;padding:6px 8px 4px}
+  .drop label.opt{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:5px;cursor:pointer}
+  .drop label.opt:hover{background:#262b3a}
+  .drop label.opt input{accent-color:var(--blue);width:15px;height:15px}
+  .drop .sw{width:18px;height:3px;border-radius:2px;margin-left:auto}
+
+  /* ---------- LAYOUT ---------- */
+  #main{display:flex;height:calc(100vh - 48px);height:calc(100dvh - 48px)}
+  #leftbar{width:52px;background:var(--panel2);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px;flex:none;z-index:30}
+  .tool{width:38px;height:38px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--muted2);position:relative}
+  .tool:hover{background:#2a2e39;color:#fff}
+  .tool.active{background:#2a2e39;color:#fff;box-shadow:inset 0 0 0 1px var(--border2)}
+  .tool.active::before{content:"";position:absolute;left:-7px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--blue)}
+  .tool.toggled{color:var(--blue)}
+  #leftbar .sep{width:26px;height:1px;background:var(--border);margin:5px 0}
+  #center{flex:1;display:flex;flex-direction:column;min-width:0}
+  #subbar{height:42px;background:var(--panel2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:4px;padding:0 8px;overflow-x:auto;overflow-y:hidden;flex:none}
+  #subbar::-webkit-scrollbar{height:0}
+  .tf-btn{padding:5px 9px;border-radius:5px;color:var(--muted2);font-weight:600;white-space:nowrap}
+  .tf-btn:hover{color:#fff;background:#2a2e39}
+  .tf-btn.active{color:#fff;background:#2a2e39}
+  .type-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;color:var(--muted2);white-space:nowrap}
+  .type-btn:hover{background:#2a2e39;color:#fff}
+  .type-btn.active{background:#262b3a;color:#fff;box-shadow:inset 0 0 0 1px var(--border2)}
+  #chartWrap{flex:1;position:relative;min-height:0;background:var(--bg)}
+  #chart{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+  #chart.panning{cursor:grabbing}
+  #chart.drawing{cursor:crosshair}
+  #legend{position:absolute;top:8px;left:12px;pointer-events:none;line-height:1.55;font-size:13px;z-index:5;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  #legend .l1{font-size:15px;font-weight:700;color:#fff}
+  #legend .l1 span{color:var(--muted2);font-weight:400;font-size:12px;margin-left:8px}
+  #legend .ohlc{color:var(--muted2)} #legend .ohlc b{font-weight:600}
+  #legend .ind{color:var(--muted2);font-size:12px}
+  #dataLoading{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(28,32,48,.96);border:1px solid var(--border2);border-radius:20px;padding:7px 16px 7px 10px;display:flex;align-items:center;gap:9px;color:var(--muted2);font-size:12px;z-index:7;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  .spin{width:15px;height:15px;border:2px solid #363c4e;border-top-color:var(--blue);border-radius:50%;animation:spn .8s linear infinite}
+  @keyframes spn{to{transform:rotate(360deg)}}
+  #replayBar{position:absolute;left:50%;transform:translateX(-50%);bottom:38px;background:rgba(28,32,48,.96);border:1px solid var(--border2);border-radius:9px;display:flex;align-items:center;gap:10px;padding:8px 14px;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #replayBar input[type=range]{width:220px;accent-color:var(--blue)}
+  #replayBar .rp-btn{width:30px;height:30px;border-radius:6px;background:#2a2e39;display:flex;align-items:center;justify-content:center;color:#fff}
+  #replayBar select{background:#2a2e39;color:#fff;border:1px solid var(--border2);border-radius:5px;padding:4px}
+  #bottombar{height:34px;background:var(--panel2);border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 10px;flex:none;font-size:12px;color:var(--muted2)}
+  .bb-btn{padding:4px 9px;border-radius:5px;color:var(--muted2);display:inline-flex;gap:6px;align-items:center}
+  .bb-btn:hover{background:#2a2e39;color:#fff}
+  .bb-btn.active{background:#262b3a;color:#fff}
+  .badge{border:1px solid var(--border2);border-radius:4px;padding:1px 6px;font-size:10px;font-weight:600}
+
+  /* screener */
+  #screenerPanel{height:0;overflow:hidden;background:var(--panel2);border-top:1px solid var(--border);transition:height .25s;flex:none}
+  #screenerPanel.open{height:230px}
+  #screenerPanel .sc-head{display:flex;align-items:center;padding:9px 12px;font-weight:700}
+  #screenerPanel table{width:100%;border-collapse:collapse;font-size:12px}
+  #screenerPanel th{color:var(--muted);text-align:left;padding:6px 12px;font-weight:500;border-bottom:1px solid var(--border)}
+  #screenerPanel td{padding:6px 12px;border-bottom:1px solid #222633}
+  #screenerPanel tr.rowline{cursor:pointer} #screenerPanel tr.rowline:hover{background:#262b3a}
+  .rating{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;color:#fff}
+
+  /* ---------- RIGHT BAR ---------- */
+  #rightbar{width:318px;background:var(--panel2);border-left:1px solid var(--border);display:flex;flex-direction:column;flex:none;z-index:20}
+  #rightTabs{display:flex;border-bottom:1px solid var(--border)}
+  #rightTabs button{flex:1;padding:11px 0;font-weight:600;color:var(--muted);border-bottom:2px solid transparent}
+  #rightTabs button.active{color:#fff;border-bottom-color:var(--blue)}
+  #wlSearchWrap{padding:9px 10px;border-bottom:1px solid var(--border)}
+  #wlSearch{width:100%;height:32px;background:#131722;border:1px solid var(--border);border-radius:6px;color:var(--text);padding:0 10px;outline:none}
+  #wlSearch:focus{border-color:var(--blue)}
+  #wlHead{display:flex;padding:7px 12px;color:var(--muted);font-size:11px;border-bottom:1px solid var(--border)}
+  #wlHead span:nth-child(2){margin-left:auto}#wlHead span:nth-child(3){min-width:84px;text-align:right}
+  #watchlist{overflow-y:auto;flex:1}
+  .wl-row{display:flex;align-items:center;gap:7px;padding:8px 10px;cursor:pointer;border-left:3px solid transparent}
+  .wl-row:hover{background:#262b3a}
+  .wl-row.active{background:#262b3a;border-left-color:var(--blue)}
+  .wl-row .fav{color:#3d4252;font-size:15px;flex:none;line-height:1}
+  .wl-row .fav.on{color:var(--yellow)}
+  .wl-row .meta{width:92px;flex:none;overflow:hidden}
+  .wl-row .meta b{font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wl-row .meta span{color:var(--muted);font-size:10.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wl-row canvas{margin-left:auto;flex:none;width:44px;height:18px}
+  .wl-row .vals{text-align:right;min-width:72px;flex:none}
+  .wl-row .vals b{font-size:12.5px;display:block;white-space:nowrap}
+  .wl-row .vals span{font-size:11px}
+  .chg{padding:1px 6px;border-radius:4px;font-weight:700}
+  .chg.up{background:rgba(8,153,129,.18)}.chg.dn{background:rgba(242,54,69,.18)}
+  .auth-tabs{display:flex;background:#131722;border:1px solid var(--border2);border-radius:8px;padding:3px;margin-bottom:14px}
+  .auth-tabs button{flex:1;padding:8px;border-radius:6px;color:var(--muted2);font-weight:600}
+  .auth-tabs button.active{background:#2a2e39;color:#fff}
+  #authArea{display:flex;align-items:center}
+  .drop .opt.u-opt:hover{background:#262b3a}
+  .bell-badge{position:absolute;top:1px;right:1px;background:#f23645;color:#fff;font-size:9px;font-weight:700;border-radius:10px;padding:1px 5px;line-height:1.3;pointer-events:none}
+  /* admin panel */
+  .admin-wrap{position:fixed;inset:0;background:var(--bg);z-index:250;overflow-y:auto;padding:16px}
+  .adm-head{display:flex;align-items:center;gap:12px;margin-bottom:16px;max-width:1100px;margin-left:auto;margin-right:auto;flex-wrap:wrap}
+  .adm-head h2{font-size:20px}
+  .adm-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;max-width:1100px;margin:0 auto}
+  .adm-card{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+  .adm-card h3{margin-bottom:12px;font-size:15px}
+  .adm-wide{grid-column:1/-1}
+  .adm-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .adm-stat{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center}
+  .adm-stat b{font-size:22px;display:block;color:#fff}
+  .adm-stat span{color:var(--muted);font-size:11px}
+  .adm-field label{display:block;color:var(--muted2);font-size:12px;margin-bottom:5px}
+  .adm-in{width:100%;background:#131722;border:1px solid var(--border2);border-radius:7px;color:var(--text);padding:9px 11px;outline:none;margin-bottom:10px;font-family:inherit}
+  .adm-in:focus{border-color:var(--blue)}
+  .adm-sep{height:1px;background:var(--border);margin:16px 0}
+  .adm-tablewrap{overflow-x:auto}
+  .adm-table{width:100%;border-collapse:collapse;font-size:12px;min-width:620px}
+  .adm-table th{text-align:left;color:var(--muted);padding:7px 10px;border-bottom:1px solid var(--border);font-weight:500}
+  .adm-table td{padding:8px 10px;border-bottom:1px solid #222633}
+  .adm-rowbtn{padding:4px 9px;border-radius:5px;background:#2a2e39;color:#fff;font-size:11px;margin-right:4px;white-space:nowrap}
+  .adm-rowbtn:hover{background:#363c4e}
+  .adm-rowbtn.danger:hover{background:#f23645}
+  .ann-item{padding:10px 12px;border:1px solid var(--border);border-radius:9px;margin-bottom:8px;background:var(--panel)}
+  .ann-item b{color:#fff}
+  .ann-item p{color:var(--muted2);font-size:12px;margin-top:3px;line-height:1.55}
+  .ann-meta{font-size:10px;color:var(--muted);margin-top:5px}
+  .ann-type{font-weight:700;font-size:11px}
+  @media (max-width:760px){ .adm-grid{grid-template-columns:minmax(0,1fr)} .admin-wrap{padding:10px} }
+  /* ideas */
+  #ideasList{overflow-y:auto;flex:1;padding:10px}
+  .idea{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:12px;margin-bottom:10px}
+  .idea .ih{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .idea .ih .av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff}
+  .idea .ih b{font-size:12px}.idea .ih span{color:var(--muted);font-size:11px;display:block}
+  .idea h5{font-size:13px;margin-bottom:5px;color:#fff}
+  .idea p{color:var(--muted2);font-size:12px;line-height:1.5}
+  .idea .if{display:flex;gap:14px;margin-top:9px;color:var(--muted2);font-size:12px}
+  .idea .if button{color:var(--muted2)} .idea .if button:hover{color:#fff}
+  .idea .if button.liked{color:#f23645}
+  /* sentiment widget */
+  #sentiment{border-top:1px solid var(--border);padding:12px}
+  #sentiment h4{font-size:12px;margin-bottom:10px}
+  .gauge{height:9px;border-radius:5px;background:linear-gradient(90deg,#f23645,#ff9800 45%,#f5c542 60%,#089981);position:relative}
+  .gauge .needle{position:absolute;top:-4px;width:3px;height:17px;background:#fff;border-radius:2px;box-shadow:0 0 4px #000;transition:left .6s}
+  .gauge-lbls{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-top:5px}
+  #sentiment .sg-row{display:flex;justify-content:space-between;margin-top:9px;color:var(--muted2)}
+  #sentiment .sg-row b{color:var(--text)}
+
+  /* modals + toast */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:200}
+  .modal{background:var(--panel);border:1px solid var(--border2);border-radius:12px;width:min(440px,92vw);padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+  .modal h3{margin-bottom:6px;font-size:16px}
+  .modal p{color:var(--muted2);font-size:12px;line-height:1.55;margin-bottom:12px}
+  .modal input[type=text],.modal input[type=email],.modal input[type=password],.modal input[type=number],.modal textarea,.modal select{width:100%;background:#131722;border:1px solid var(--border2);border-radius:7px;color:var(--text);padding:9px 11px;outline:none;margin-bottom:10px;font-family:inherit}
+  .modal textarea{resize:vertical;min-height:78px}
+  .modal input:focus,.modal textarea:focus{border-color:var(--blue)}
+  input:-webkit-autofill{-webkit-text-fill-color:var(--text);caret-color:var(--text);-webkit-box-shadow:inset 0 0 0 1000px #131722;transition:background-color 9999s ease-in-out 0s}
+  .modal .m-btns{display:flex;justify-content:flex-end;gap:9px;margin-top:4px}
+  .btn{padding:8px 16px;border-radius:7px;background:#2a2e39;color:#fff;font-weight:600}
+  .btn:hover{background:#363c4e}
+  .btn.blue{background:var(--blue)} .btn.blue:hover{background:var(--blueH)}
+  #toasts{position:fixed;bottom:48px;right:14px;z-index:300;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  .toast{background:var(--panel);border:1px solid var(--border2);border-left:4px solid var(--green);border-radius:8px;padding:11px 15px;box-shadow:0 10px 24px rgba(0,0,0,.5);max-width:340px;animation:tin .25s}
+  .toast.warn{border-left-color:var(--orange)}
+  .toast b{display:block;margin-bottom:2px}
+  .toast span{color:var(--muted2);font-size:12px}
+  @keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* mobil kuzatuv tugmasi (faqat kichik ekranlarda ko'rinadi) */
+  #wlToggleBtn{display:none;position:absolute;right:10px;bottom:10px;z-index:8;background:var(--blue);color:#fff;font-weight:600;padding:9px 15px;border-radius:22px;box-shadow:0 6px 18px rgba(0,0,0,.45);align-items:center;gap:6px}
+  #wlToggleBtn:active{background:var(--blueH)}
+  #wlCloseMobile{display:none}
+  #rightTabs #wlCloseMobile{flex:none;width:46px}
+  /* chizma tahrirlash paneli */
+  #drawPanel{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:9;background:rgba(28,32,48,.97);border:1px solid var(--border2);border-radius:10px;display:flex;align-items:center;gap:10px;padding:8px 12px;box-shadow:0 10px 28px rgba(0,0,0,.55);width:max-content;max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center}
+  #drawPanelTitle{font-weight:700;color:#fff;white-space:nowrap;font-size:12px}
+  .dp-colors{display:flex;gap:5px;align-items:center}
+  .dp-swatch{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0;flex:none}
+  .dp-swatch.active{border-color:#fff;transform:scale(1.15)}
+  .dp-custom{width:25px;height:25px;border:1px solid var(--border2);border-radius:50%;padding:0;background:none;cursor:pointer;overflow:hidden;flex:none}
+  .dp-custom::-webkit-color-swatch-wrapper{padding:2px}
+  .dp-custom::-webkit-color-swatch{border:none;border-radius:50%}
+  .dp-custom::-moz-color-swatch{border:none;border-radius:50%}
+  .dp-widths{display:flex;gap:4px;align-items:center}
+  .dp-wbtn{width:30px;height:26px;border-radius:5px;background:#2a2e39;display:flex;align-items:center;justify-content:center;flex:none}
+  .dp-wbtn.active{background:var(--blue)}
+  .dp-wbtn span{display:block;width:16px;background:#fff;border-radius:2px}
+  .dp-font{display:none;align-items:center;gap:5px;color:var(--muted2);font-size:10px}
+  .dp-font input{width:72px;accent-color:var(--blue)}
+  .dp-act{width:30px;height:28px;border-radius:6px;background:#2a2e39;display:flex;align-items:center;justify-content:center;color:#d1d4dc;flex:none;font-size:14px}
+  .dp-act:hover{background:#363c4e;color:#fff}
+  #dpDel:hover{background:#f23645}
+  .dp-sep{width:1px;height:22px;background:var(--border2);flex:none}
+
+  /* ---------- TABLET / MOBIL ---------- */
+  @media (max-width:1080px){
+    #rightbar{position:fixed;top:48px;right:0;height:calc(100vh - 48px);height:calc(100dvh - 48px);width:min(340px,92vw);z-index:120;transform:translateX(105%);transition:transform .28s ease;box-shadow:-12px 0 32px rgba(0,0,0,.55)}
+    #rightbar.open{transform:none}
+    #wlToggleBtn{display:flex}
+    #wlCloseMobile{display:block}
+  }
+  @media (max-width:760px){
+    /* yuqori panel: ixcham */
+    #topbar{gap:6px;padding:0 8px}
+    .logo{font-size:0;gap:0}
+    .logo small{display:none}
+    #searchWrap{flex:1;width:auto;min-width:0}
+    #headPriceBox{display:none}
+    #shotBtn,#settingsBtn,.avatar,#liveBtn{display:none}
+    #userAvatar{display:flex}
+    #topbar .spacer,.tb-sep{display:none}
+    .tb-btn{padding:0 8px}
+    .tb-btn span.lbl{display:none}
+    /* chizma asboblari: pastdagi gorizontal lenta */
+    #leftbar{position:fixed;left:0;right:0;bottom:34px;width:100%;height:48px;flex-direction:row;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding:4px 8px;border-right:none;border-top:1px solid var(--border);z-index:60}
+    #leftbar::-webkit-scrollbar{display:none}
+    #leftbar .sep{width:1px;height:26px;margin:0 7px;flex:none}
+    #leftbar .tool{flex:none}
+    .tool.active::before{left:8px;right:8px;top:-4px;bottom:auto;width:auto;height:3px}
+    #chartWrap{margin-bottom:48px}
+    /* sub-bar: faqat ikonka uslubdagi tugmalar */
+    .type-btn{font-size:0;gap:0;padding:6px 8px}
+    .tf-btn{padding:5px 7px}
+    #legend{font-size:11px;left:8px;top:6px;max-width:calc(100% - 90px)}
+    #legend .l1{font-size:13px}
+    #bottombar{overflow-x:auto;white-space:nowrap}
+    #bottombar::-webkit-scrollbar{display:none}
+    #clock{display:none}
+    #replayBar{left:8px;right:8px;transform:none;bottom:56px;padding:6px 10px;gap:7px}
+    #replayBar input[type=range]{width:110px;min-width:56px}
+    #screenerPanel.open{height:min(250px,48dvh)}
+    .sc-bodywrap{overflow-x:auto}
+    .modal{width:calc(100vw - 24px)}
+  }
+  @media (max-width:400px){
+    #searchWrap .s-key{display:none}
+    #sourceBadge{font-size:9px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= TOP BAR ================= -->
+<header id="topbar">
+  <div class="logo" onclick="toast('TradeFree','Bu — TradingView uslubidagi bepul klon. Hamma funksiya demo rejimda ishlaydi.')">
+    <span class="lg-badge">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 10 13 14 21 5"/><polyline points="15 5 21 5 21 11"/></svg>
+    </span>
+    TradeFree <small>BEPUL</small>
+  </div>
+  <div class="tb-sep"></div>
+
+  <div id="searchWrap">
+    <svg class="s-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+    <input id="symbolSearch" type="text" placeholder="Simvol qidirish: BTC, AAPL, Gold..." autocomplete="off">
+    <span class="s-key">/</span>
+    <div id="searchDrop" class="hidden"></div>
+  </div>
+
+  <div id="headPriceBox">
+    <span class="p1" id="headName">BTC/USDT</span>
+    <span class="p2"><span id="headPrice">—</span> &nbsp;<span id="headChange">—</span></span>
+  </div>
+
+  <div class="spacer"></div>
+
+  <button class="tb-btn" id="liveBtn" title="Jonli yangilanish"><span class="live-dot"></span><span class="lbl" id="liveLbl">Jonli</span></button>
+  <button class="tb-btn" id="alertBtnTop" title="Narx alerti">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
+    <span class="lbl">Alert</span>
+  </button>
+  <button class="tb-btn" id="shotBtn" title="Grafik rasmini yuklab olish">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+  </button>
+  <button class="tb-btn" id="settingsBtn" title="Sozlamalar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+  <button class="tb-btn blue" id="publishBtn">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+    <span class="lbl">G'oya ulashish</span>
+  </button>
+  <button class="tb-btn" id="bellBtn" title="Bildirishnomalar" style="position:relative">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
+    <span id="bellBadge" class="bell-badge hidden">0</span>
+  </button>
+
+  <div id="authArea">
+    <button class="tb-btn" id="authBtn" title="Kirish / Ro'yxatdan o'tish">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      <span class="lbl">Kirish</span>
+    </button>
+  </div>
+
+  <!-- user dropdown -->
+  <div id="userDrop" class="drop hidden" style="right:10px;top:46px;min-width:262px">
+    <div style="padding:8px 10px 4px">
+      <div id="uName" style="font-weight:700;font-size:14px;color:#fff">Foydalanuvchi</div>
+      <div id="uEmail" style="color:var(--muted);font-size:11px;margin-top:2px">—</div>
+    </div>
+    <div style="height:1px;background:var(--border);margin:6px 4px"></div>
+    <button class="opt hidden" id="uAdmin" style="width:100%;text-align:left;display:flex;gap:9px;padding:8px 10px;border-radius:5px;color:#f5c542;font-weight:600">🛠 Admin panel</button>
+    <button class="opt" id="uReset" style="width:100%;text-align:left;display:flex;gap:9px;padding:8px 10px;border-radius:5px">↺ Sozlamalarni standartga qaytarish</button>
+    <button class="opt" id="uLogout" style="width:100%;text-align:left;display:flex;gap:9px;padding:8px 10px;border-radius:5px;color:#ef5350">⏻ Chiqish</button>
+  </div>
+
+  <!-- bell dropdown -->
+  <div id="bellDrop" class="drop hidden" style="right:10px;top:46px;width:min(370px,94vw);max-height:62vh;overflow-y:auto;padding:10px">
+    <div style="font-weight:700;color:#fff;padding:2px 4px 8px">🔔 Bildirishnomalar</div>
+    <div id="bellList"></div>
+  </div>
+
+  <!-- settings dropdown -->
+  <div id="settingsDrop" class="drop hidden" style="right:10px;top:46px">
+    <h4>Grafik sozlamalari</h4>
+    <label class="opt"><input type="checkbox" id="setGrid" checked> Setka (grid)</label>
+    <label class="opt"><input type="checkbox" id="setVol" checked> Hajm (volume)</label>
+    <label class="opt"><input type="checkbox" id="setLastPrice" checked> Oxirgi narx chizig'i</label>
+  </div>
+</header>
+
+<div id="main">
+  <!-- ================= LEFT TOOLBAR ================= -->
+  <nav id="leftbar">
+    <button class="tool active" data-tool="select" title="Tanlash / Ko'chirish (V)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3l14 8-6.5 1.5L10 19z"/></svg>
+    </button>
+    <button class="tool" data-tool="trend" title="Trend chizig'i (T)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="18" x2="20" y2="6"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="20" cy="6" r="2" fill="currentColor"/></svg>
+    </button>
+    <button class="tool" data-tool="hline" title="Gorizontal chiziq (H)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+    </button>
+    <button class="tool" data-tool="ray" title="Nur / Rey (R)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="18" x2="21" y2="5"/><circle cx="4" cy="18" r="2" fill="currentColor"/></svg>
+    </button>
+    <button class="tool" data-tool="fib" title="Fibonachchi to'rqaytarilishi">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="5" y1="5" x2="21" y2="5"/><line x1="5" y1="9" x2="21" y2="9"/><line x1="5" y1="13" x2="21" y2="13"/><line x1="5" y1="17" x2="21" y2="17"/><line x1="5" y1="21" x2="21" y2="21"/><line x1="5" y1="4" x2="5" y2="22" stroke-width="2.2"/></svg>
+    </button>
+    <button class="tool" data-tool="rect" title="To'rtburchak">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>
+    </button>
+    <button class="tool" data-tool="brush" title="Cho'tka (erkin chizish)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>
+    </button>
+    <button class="tool" data-tool="measure" title="O'lchash (masofa va %)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="tool toggled" id="magnetBtn" title="Magnit — sham OHLC siga yopishish">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4v7a3 3 0 0 0 6 0V4h4v7a7 7 0 0 1-14 0z"/><line x1="5" y1="8" x2="9" y2="8"/><line x1="15" y1="8" x2="19" y2="8"/></svg>
+    </button>
+    <button class="tool" id="lockBtn" title="Chizmalarni qulflash">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    </button>
+    <button class="tool toggled" id="eyeBtn" title="Chizmalarni ko'rsatish / yashirish">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="tool" id="undoBtn" title="Oxirgi chizmadan qaytarish (Ctrl+Z)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+    </button>
+    <button class="tool" id="trashBtn" title="Barcha chizmalarni o'chirish">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    </button>
+  </nav>
+
+  <!-- ================= CENTER ================= -->
+  <section id="center">
+    <div id="subbar">
+      <button class="tf-btn" data-tf="1m">1m</button>
+      <button class="tf-btn" data-tf="5m">5m</button>
+      <button class="tf-btn" data-tf="15m">15m</button>
+      <button class="tf-btn active" data-tf="1H">1H</button>
+      <button class="tf-btn" data-tf="4H">4H</button>
+      <button class="tf-btn" data-tf="1D">1D</button>
+      <button class="tf-btn" data-tf="1W">1W</button>
+      <button class="tb-sep"></button>
+      <button class="type-btn active" data-type="candles" title="Shamlar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="7" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="11" rx="1"/><rect x="17" y="9" width="4" height="8" rx="1"/><line x1="5" y1="4" x2="5" y2="19" stroke="currentColor" stroke-width="1.6"/><line x1="12" y1="2" x2="12" y2="18" stroke="currentColor" stroke-width="1.6"/><line x1="19" y1="6" x2="19" y2="20" stroke="currentColor" stroke-width="1.6"/></svg>
+        Shamlar
+      </button>
+      <button class="type-btn" data-type="line" title="Chiziq">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><polyline points="3 17 8 11 12 14 17 7 21 9"/></svg>
+        Chiziq
+      </button>
+      <button class="type-btn" data-type="area" title="Maydon">
+        <svg width="15" height="15" viewBox="0 0 24 24"><path d="M3 17 L8 11 L12 14 L17 7 L21 9 V21 H3 Z" fill="currentColor" opacity=".45"/><polyline points="3 17 8 11 12 14 17 7 21 9" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+        Maydon
+      </button>
+      <button class="type-btn" data-type="ha" title="Heikin Ashi">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" opacity=".9"><rect x="3" y="8" width="4" height="8" rx="1"/><rect x="10" y="5" width="4" height="10" rx="1"/><rect x="17" y="10" width="4" height="7" rx="1"/></svg>
+        Heikin Ashi
+      </button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" id="indBtn">
+        <span style="font-style:italic;font-weight:700;font-family:Georgia,serif">ƒx</span> Indikatorlar
+      </button>
+      <button class="tb-btn" id="replayBtn" title="Tarixni qayta ijro etish">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 9 8 9"/><polygon points="10 8 16 12 10 16" fill="currentColor" stroke="none"/></svg>
+        <span class="lbl">Qayta ijro</span>
+      </button>
+      <div class="spacer"></div>
+      <span class="badge" id="tfBadge">1H · jonli</span>
+    </div>
+
+    <!-- indicators dropdown -->
+    <div id="indDrop" class="drop hidden" style="left:340px;top:92px;width:272px">
+      <h4>Indikatorlar</h4>
+      <label class="opt"><input type="checkbox" data-ind="vol" checked> Hajm<span class="sw" style="background:#5b6a7a"></span></label>
+      <label class="opt"><input type="checkbox" data-ind="ma20" checked> MA 20<span class="sw" style="background:#ff9800"></span></label>
+      <label class="opt"><input type="checkbox" data-ind="ma50"> MA 50<span class="sw" style="background:#2962ff"></span></label>
+      <label class="opt"><input type="checkbox" data-ind="ema20" checked> EMA 20<span class="sw" style="background:#26a69a"></span></label>
+      <label class="opt"><input type="checkbox" data-ind="bb"> Bollinger Bands<span class="sw" style="background:#9b59b6"></span></label>
+      <label class="opt"><input type="checkbox" data-ind="vwap"> VWAP<span class="sw" style="background:#f5c542"></span></label>
+      <label class="opt"><input type="checkbox" data-ind="rsi" checked> RSI (14)<span class="sw" style="background:#c2185b"></span></label>
+      <label class="opt"><input type="checkbox" data-ind="macd"> MACD (12,26,9)<span class="sw" style="background:#2962ff"></span></label>
+      <h4>Chizma asboblari</h4>
+      <p style="padding:2px 8px 6px;color:var(--muted2);font-size:12px;line-height:1.5">Chap paneldan trend, gorizontal chiziq, Fibonachchi, cho'tka tanlang va grafikda chizing.</p>
+    </div>
+
+    <div id="chartWrap">
+      <canvas id="chart"></canvas>
+      <div id="dataLoading" class="hidden"><span class="spin"></span> Real narxlar yuklanmoqda...</div>
+      <div id="legend"></div>
+      <button id="wlToggleBtn" title="Kuzatuv ro'yxati">★ Kuzatuv</button>
+      <div id="drawPanel" class="hidden">
+        <span id="drawPanelTitle">Chizma</span>
+        <div class="dp-colors" id="dpColors"></div>
+        <input type="color" class="dp-custom" id="dpCustomColor" title="Boshqa rang tanlash" value="#089981">
+        <div class="dp-sep"></div>
+        <div class="dp-widths" id="dpWidths">
+          <button class="dp-wbtn" data-w="1" title="Qalinlik 1"><span style="height:1px"></span></button>
+          <button class="dp-wbtn" data-w="1.8" title="Qalinlik 2"><span style="height:2px"></span></button>
+          <button class="dp-wbtn" data-w="2.6" title="Qalinlik 3"><span style="height:3px"></span></button>
+          <button class="dp-wbtn" data-w="3.8" title="Qalinlik 4"><span style="height:4px"></span></button>
+        </div>
+        <label class="dp-font" id="dpFontWrap" title="Yozuv o'lchami">A<input type="range" id="dpFont" min="9" max="17" step="1" value="11">A</label>
+        <div class="dp-sep"></div>
+        <button class="dp-act" id="dpDup" title="Nusxa olish">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+        <button class="dp-act" id="dpDel" title="O'chirish">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+        <button class="dp-act" id="dpClose" title="Yopish">✕</button>
+      </div>
+      <div id="replayBar" class="hidden">
+        <button class="rp-btn" id="rpPlay" title="Ijro / Pauza">
+          <svg id="rpPlayIco" width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+        </button>
+        <span style="color:var(--muted2);font-size:12px">Qayta ijro</span>
+        <input type="range" id="rpRange" min="40" max="280" value="140">
+        <select id="rpSpeed"><option value="450">0.5x</option><option value="220" selected>1x</option><option value="90">2x</option><option value="40">4x</option></select>
+        <button class="rp-btn" id="rpExit" title="Chiqish" style="width:auto;padding:0 10px;font-size:12px">Chiqish</button>
+      </div>
+    </div>
+
+    <!-- screener -->
+    <div id="screenerPanel">
+      <div class="sc-head">Skreener — barcha bozorlar
+        <span class="spacer"></span>
+        <button class="bb-btn" id="scClose">✕ Yopish</button>
+      </div>
+      <div class="sc-bodywrap" style="height:178px;overflow-y:auto">
+      <table>
+        <thead><tr><th>Simvol</th><th>Narx</th><th>O'zgarish 24s</th><th>Signal</th><th>RSI</th><th>MA trendlari</th></tr></thead>
+        <tbody id="scBody"></tbody>
+      </table>
+      </div>
+    </div>
+
+    <div id="bottombar">
+      <button class="bb-btn active" id="screenerBtn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="18"/><rect x="14" y="3" width="7" height="18"/></svg>
+        Skreener
+      </button>
+      <button class="bb-btn" id="resetViewBtn">↺ Ko'rinishni tiklash</button>
+      <button class="bb-btn" id="zoomOutBtn">−</button>
+      <button class="bb-btn" id="zoomInBtn">+</button>
+      <span class="badge" id="sourceBadge" style="color:var(--yellow);border-color:#5a4a1f">⏳ Real narx ulanmoqda...</span>
+      <span class="badge" id="syncBadge" style="color:var(--muted2)">💻 Lokal rejim</span>
+      <span class="spacer"></span>
+      <span id="clock" style="font-variant-numeric:tabular-nums"></span>
+    </div>
+  </section>
+
+  <!-- ================= RIGHT BAR ================= -->
+  <aside id="rightbar">
+    <div id="rightTabs">
+      <button class="active" data-tab="watch">★ Kuzatuv ro'yxati</button>
+      <button data-tab="ideas">G'oyalar</button>
+      <button id="wlCloseMobile" title="Yopish">✕</button>
+    </div>
+
+    <div id="watchPane" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div id="wlSearchWrap"><input id="wlSearch" type="text" placeholder="Ro'yxatda qidirish..."></div>
+      <div id="wlHead"><span>Simvol</span><span></span><span>Narx / 24s %</span></div>
+      <div id="watchlist"></div>
+    </div>
+
+    <div id="ideasPane" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column">
+      <div id="ideasList"></div>
+    </div>
+
+    <div id="sentiment">
+      <h4>Bozor kayfiyati — Qo'rquv va ochko'zlik indeksi</h4>
+      <div class="gauge"><div class="needle" id="fgNeedle" style="left:66%"></div></div>
+      <div class="gauge-lbls"><span>Qo'rquv</span><span>Neytral</span><span>'Ochko'zlik</span></div>
+      <div class="sg-row"><span>Hozir: <b id="fgVal" style="color:var(--green)">Ochko'zlik · 69</b></span><span><span id="fgDelta" class="up">+4 bugun</span></span></div>
+      <div class="sg-row"><span>BTC ustunligi</span><b id="btcDom">54.2%</b></div>
+      <div class="sg-row"><span>Faol treyderlar</span><b id="onlineCnt">12,483</b></div>
+    </div>
+  </aside>
+</div>
+
+<!-- ============ ADMIN PANEL ============ -->
+<div id="adminPanel" class="admin-wrap hidden">
+  <div class="adm-head">
+    <button class="btn" id="admClose">← Grafikga qaytish</button>
+    <h2>🛠 Admin panel</h2>
+    <span class="badge" style="color:#f5c542;border-color:#5a4a1f">ADMINISTRATOR</span>
+  </div>
+  <div class="adm-grid">
+    <section class="adm-card">
+      <h3>Statistika</h3>
+      <div id="admStats" class="adm-stats"></div>
+    </section>
+    <section class="adm-card">
+      <h3>Bildirishnoma yuborish</h3>
+      <div class="adm-field">
+        <label>Sarlavha</label>
+        <input id="admAnnTitle" class="adm-in" type="text" placeholder="Masalan: Yangi funksiya qo'shildi!">
+        <label>Matn</label>
+        <textarea id="admAnnBody" class="adm-in" rows="3" placeholder="Bildirishnoma matni..."></textarea>
+        <label>Tur</label>
+        <select id="admAnnType" class="adm-in">
+          <option value="info">ℹ️ Ma'lumot</option>
+          <option value="warning">⚠️ Muhim</option>
+          <option value="promo">🎉 Yangilik / aksiya</option>
+        </select>
+        <label>Kimga yuboriladi</label>
+        <select id="admAnnTarget" class="adm-in">
+          <option value="all">Barcha foydalanuvchilar</option>
+          <option value="specific">Bitta foydalanuvchi (email bo'yicha)</option>
+        </select>
+        <div id="admAnnEmailWrap" class="hidden">
+          <label>Foydalanuvchi emaili</label>
+          <input id="admAnnEmail" class="adm-in" type="email" placeholder="user@mail.uz">
+        </div>
+        <button class="btn blue" id="admSend" style="width:100%">🔔 Yuborish</button>
+      </div>
+      <div class="adm-sep"></div>
+      <h4 style="margin-bottom:10px">Yuborilgan bildirishnomalar</h4>
+      <div id="admAnnList"></div>
+    </section>
+    <section class="adm-card adm-wide">
+      <h3>Foydalanuvchilar</h3>
+      <div class="adm-tablewrap">
+        <table class="adm-table">
+          <thead><tr><th>Ism</th><th>Email</th><th>Ro'yxatdan o'tgan</th><th>Profil (simvol / interval)</th><th>Chizmalar</th><th>Amallar</th></tr></thead>
+          <tbody id="admUsers"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="adm-card adm-wide">
+      <h3>Zaxira (backup) — sayt yangilanganda ma'lumotni saqlash</h3>
+      <p style="color:var(--muted2);font-size:12px;line-height:1.6;margin-bottom:12px">
+        Foydalanuvchilar va bildirishnomalar saqlanadi: <b style="color:var(--text)">server rejimida (server.js) — ma'lumotlar bazasida, sayt yangilanganda ham login/parollar ishlayveradi</b>; lokal rejimda — shu brauzerda (localStorage).
+        Manzil/domen almashganda yoki boshqa serverga ko'chganda — avval **Export** qilib, yangisiga **Import** qiling.
+      </p>
+      <div style="display:flex;gap:9px;flex-wrap:wrap">
+        <button class="btn blue" id="admExport">⬇ Export (JSON yuklab olish)</button>
+        <label class="btn" style="cursor:pointer">⬆ Import (fayl tanlash)<input type="file" id="admImport" accept=".json,application/json" hidden></label>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Auth modal -->
+<div class="modal-bg hidden" id="authModal">
+  <div class="modal">
+    <div class="auth-tabs">
+      <button id="authTabLogin" class="active" type="button">Kirish</button>
+      <button id="authTabRegister" type="button">Ro'yxatdan o'tish</button>
+    </div>
+    <h3 id="authTitle">Xush kelibsiz!</h3>
+    <p id="authDesc">Hisobingizga kiring — grafik, indikator va chizmalaringiz siz kutgan holatda tiklanadi.</p>
+    <div id="authErr" class="hidden" style="color:#ef5350;background:rgba(242,54,69,.12);border:1px solid rgba(242,54,69,.35);border-radius:7px;padding:8px 11px;font-size:12px;margin-bottom:10px"></div>
+    <div id="nameWrap" class="hidden">
+      <label style="color:var(--muted2);font-size:12px">Ismingiz</label>
+      <input type="text" id="authName" placeholder="Masalan: Jasur" autocomplete="name">
+    </div>
+    <label style="color:var(--muted2);font-size:12px">Email</label>
+    <input type="email" id="authEmail" placeholder="siz@mail.uz" autocomplete="email">
+    <label style="color:var(--muted2);font-size:12px">Parol (kamida 6 belgi)</label>
+    <input type="password" id="authPass" placeholder="••••••••" autocomplete="current-password">
+    <div id="confirmWrap" class="hidden">
+      <label style="color:var(--muted2);font-size:12px">Parolni tasdiqlang</label>
+      <input type="password" id="authPass2" placeholder="••••••••" autocomplete="new-password">
+    </div>
+    <button class="btn blue" id="authSubmit" style="width:100%;margin-top:4px">Kirish</button>
+    <p style="text-align:center;margin:12px 0 0"><button id="authSwitch" type="button" style="color:var(--blue);font-weight:600">Hisobingiz yo'qmi? Ro'yxatdan o'ting</button></p>
+    <p style="font-size:11px;color:var(--muted);text-align:center;margin-top:10px">Demo hisob: ma'lumotlar shu brauzerda saqlanadi. Server (Supabase) ulangach — barcha qurilmalarda ishlaydi (qarang: README).</p>
+    <div class="m-btns">
+      <button class="btn" onclick="closeModal('authModal')">Yopish</button>
+    </div>
+  </div>
+</div>
+
+<!-- Alert modal -->
+<div class="modal-bg hidden" id="alertModal">
+  <div class="modal">
+    <h3>Narx alerti o'rnatish</h3>
+    <p id="alertDesc">Narx belgilangan darajadan o'tganda xabar olasiz.</p>
+    <label style="color:var(--muted2);font-size:12px">Shart</label>
+    <select id="alertCond"><option value="above">Narx yuqoridan kesib o'tsa (≥)</option><option value="below">Narx pastdan kesib o'tsa (≤)</option></select>
+    <label style="color:var(--muted2);font-size:12px">Narx</label>
+    <input type="number" id="alertPrice" step="any">
+    <div class="m-btns">
+      <button class="btn" onclick="closeModal('alertModal')">Bekor qilish</button>
+      <button class="btn blue" id="alertCreate">Alert yaratish</button>
+    </div>
+  </div>
+</div>
+
+<!-- Publish idea modal -->
+<div class="modal-bg hidden" id="ideaModal">
+  <div class="modal">
+    <h3>G'oyangizni ulashish</h3>
+    <p>Hozirgi simvol bo'yicha tahlilingizni jamiyat bilan bo'ling. U "G'oyalar" bo'limida chiqadi.</p>
+    <input type="text" id="ideaTitle" placeholder="Sarlavha: masalan, BTC kichik tuzatishdan keyin o'sishga tayyor">
+    <textarea id="ideaBody" placeholder="Tahlilingiz: qo'llab-quvvatlash, qarshilik darajalar, stsenariy..."></textarea>
+    <div class="m-btns">
+      <button class="btn" onclick="closeModal('ideaModal')">Bekor qilish</button>
+      <button class="btn blue" id="ideaCreate">Nashr qilish</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   TradeFree — TradingView uslubidagi BEPUL klon (demo data)
+   Grafik dvigateli: canvas, pan/zoom, chizma asboblari,
+   indikatorlar (MA/EMA/BB/VWAP/RSI/MACD), live simulyatsiya.
+============================================================ */
+
+/* ---------- SYMBOLS ---------- */
+const SYMBOLS = {
+  BTCUSDT:{name:"BTC/USDT", short:"BTC", desc:"Bitcoin · USDT", type:"Crypto", price:49847, dec:0, vola:0.0032, color:"#f7931a"},
+  ETHUSDT:{name:"ETH/USDT", short:"ETH", desc:"Ethereum · USDT", type:"Crypto", price:1475, dec:1, vola:0.0040, color:"#627eea"},
+  SOLUSDT:{name:"SOL/USDT", short:"SOL", desc:"Solana · USDT", type:"Crypto", price:61.9, dec:2, vola:0.0060, color:"#9945ff"},
+  BNBUSDT:{name:"BNB/USDT", short:"BNB", desc:"BNB Chain · USDT", type:"Crypto", price:457.7, dec:1, vola:0.0035, color:"#f0b90b"},
+  XRPUSDT:{name:"XRP/USDT", short:"XRP", desc:"Ripple · USDT", type:"Crypto", price:0.8108, dec:4, vola:0.0045, color:"#25a4e8"},
+  DOGEUSDT:{name:"DOGE/USDT", short:"DOGE", desc:"Dogecoin · USDT", type:"Crypto", price:0.0496, dec:4, vola:0.0070, color:"#c2a633"},
+  AAPL:{name:"AAPL", short:"AAPL", desc:"Apple · NASDAQ (bStock)", type:"Stocks", price:353.1, dec:2, vola:0.0022, color:"#555555"},
+  TSLA:{name:"TSLA", short:"TSLA", desc:"Tesla · NASDAQ (bStock)", type:"Stocks", price:360.8, dec:2, vola:0.0050, color:"#cc0000"},
+  NVDA:{name:"NVDA", short:"NVDA", desc:"NVIDIA · NASDAQ (bStock)", type:"Stocks", price:133.3, dec:2, vola:0.0045, color:"#76b900"},
+  MSFT:{name:"MSFT", short:"MSFT", desc:"Microsoft · NASDAQ (bStock)", type:"Stocks", price:465.7, dec:2, vola:0.0018, color:"#00a4ef"},
+  AMZN:{name:"AMZN", short:"AMZN", desc:"Amazon · NASDAQ (bStock)", type:"Stocks", price:238.0, dec:2, vola:0.0028, color:"#ff9900"},
+  EURUSD:{name:"EUR/USD", short:"EUR", desc:"Euro / AQSh dollari", type:"Forex", price:1.0883, dec:4, vola:0.0006, color:"#003399"},
+  GBPJPY:{name:"GBP/JPY", short:"GBPJPY", desc:"Funt / Yapon iyenasi", type:"Forex", price:209.4, dec:2, vola:0.0011, color:"#012169"},
+  USDJPY:{name:"USD/JPY", short:"USDJPY", desc:"Dollar / Yapon iyenasi", type:"Forex", price:161.2, dec:2, vola:0.0007, color:"#bc002d"},
+  XAUUSD:{name:"XAU/USD", short:"GOLD", desc:"Oltin / AQSh dollari (PAXG)", type:"Commodities", price:3751.5, dec:1, vola:0.0016, color:"#d4af37"},
+  NAS100:{name:"QQQ", short:"QQQ", desc:"Invesco QQQ · Nasdaq-100 ETF (bStock)", type:"Indices", price:648.0, dec:2, vola:0.0015, color:"#2962ff"},
+  SPX500:{name:"SPY", short:"SPY", desc:"SPDR S&P 500 ETF (bStock)", type:"Indices", price:723.4, dec:2, vola:0.0011, color:"#089981"},
+};
+/* Real bozor manbalari (hammasi Binance spot, kalitsiz):
+   kripto + bStocks (tokenlashtirilgan aksiyalar/ETF) + PAXG oltin + EURUSDT.
+   USDJPY — BTCJPY/BTCUSDT cross, GBPJPY — ECB GBP/USD × USDJPY sintetik. */
+const REAL_MAP = {
+  BTCUSDT:{binance:"BTCUSDT"}, ETHUSDT:{binance:"ETHUSDT"}, SOLUSDT:{binance:"SOLUSDT"},
+  BNBUSDT:{binance:"BNBUSDT"}, XRPUSDT:{binance:"XRPUSDT"}, DOGEUSDT:{binance:"DOGEUSDT"},
+  XAUUSD:{binance:"PAXGUSDT"},
+  AAPL:{binance:"AAPLBUSDT"}, TSLA:{binance:"TSLABUSDT"}, NVDA:{binance:"NVDABUSDT"},
+  MSFT:{binance:"MSFTBUSDT"}, AMZN:{binance:"AMZNBUSDT"},
+  EURUSD:{binance:"EURUSDT"},
+  NAS100:{binance:"QQQBUSDT"}, SPX500:{binance:"SPYBUSDT"},
+  USDJPY:{synthetic:"USDJPY"}, GBPJPY:{synthetic:"GBPJPY"},
+};
+const BINANCE_TF = {"1m":"1m","5m":"5m","15m":"15m","1H":"1h","4H":"4h","1D":"1d","1W":"1w","1M":"1M"};
+const YAHOO_TF = {"1m":["1m","1d"],"5m":["5m","5d"],"15m":["15m","15d"],"1H":["60m","60d"],"4H":["60m","180d"],"1D":["1d","2y"],"1W":["1wk","5y"],"1M":["1mo","10y"]};
+const TF_MAP = {"1m":60,"5m":300,"15m":900,"1H":3600,"4H":14400,"1D":86400,"1W":604800,"1M":2592000};
+const MONTHS = ["Yan","Fev","Mar","Apr","May","Iyn","Iyl","Avg","Sen","Okt","Noy","Dek"];
+
+/* watchlist runtime */
+Object.values(SYMBOLS).forEach((s,i)=>{
+  s.key = Object.keys(SYMBOLS)[i];
+  const rm = REAL_MAP[s.key] || {};
+  s.binance = rm.binance || null;
+  s.yahoo = rm.yahoo || null;
+  s.synthetic = rm.synthetic || null;
+  s.real = false;
+  s.source = "DEMO";
+  s.livePrice = s.price;
+  s.change = (Math.sin(i*2.7)*2.4 + (i%3-1)*0.9);
+  s.fav = ["BTCUSDT","ETHUSDT","XAUUSD","AAPL"].includes(s.key);
+  s.spark = [];
+  let p = s.price*(1 - s.change/100);
+  for(let k=0;k<30;k++){ p *= 1+(Math.random()-0.47)*s.vola*2.2; s.spark.push(p); }
+  s.spark[s.spark.length-1] = s.livePrice;
+});
+
+/* ---------- STATE ---------- */
+let curKey = "BTCUSDT";
+let curTF = "1H";
+let chartType = "candles"; // candles | line | area | ha
+let candles = [];          // {t,o,h,l,c,v}
+let dispCandles = [];      // ha-transformed if needed
+let indData = null;
+let visibleCount = 130;
+let viewOffset = 0;        // 0 = latest at right
+let mouse = null;          // {x,y}
+let hoverIdx = -1;
+let live = true;
+let replayPos = null;      // null = off
+let replayTimer = null, replayPlaying = false;
+let tool = "select";
+let magnet = true, locked = false, showDrawings = true;
+let drawingsBySymbol = {}; // key -> []
+let selDrawing = null;
+let tempDrawing = null;    // being drawn
+let dragState = null;      // {mode:'pan'|'move', ...}
+let activePointers = new Map();
+let pinchState = null;     // mobil: ikki barmoq bilan masshtablash
+let alerts = [];
+const IND = {vol:true, ma20:true, ma50:false, ema20:true, bb:false, vwap:false, rsi:true, macd:false};
+const SET = {grid:true, watermark:true, lastPrice:true};
+
+const $ = id => document.getElementById(id);
+const canvas = $("chart"), ctx = canvas.getContext("2d");
+let CW = 0, CH = 0, DPR = 1;
+let LAYOUT = null;
+
+/* ---------- UTILS ---------- */
+function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
+function mulberry(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function fmtP(v){ const d = SYMBOLS[curKey].dec; return v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function fmtP2(v, dec){ return v.toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec}); }
+function fmtVol(v){ if(v>=1e6) return (v/1e6).toFixed(1)+"M"; if(v>=1e3) return (v/1e3).toFixed(1)+"K"; return Math.round(v)+""; }
+function fmtTime(t){
+  const d = new Date(t);
+  if(curTF==="1m"||curTF==="5m"||curTF==="15m"||curTF==="1H"||curTF==="4H"){
+    const p=n=>String(n).padStart(2,"0");
+    if(curTF==="4H"||curTF==="1H") return d.getDate()+" "+MONTHS[d.getMonth()]+" "+p(d.getHours())+":"+p(d.getMinutes());
+    return p(d.getHours())+":"+p(d.getMinutes());
+  }
+  if(curTF==="1M") return MONTHS[d.getMonth()]+" '"+String(d.getFullYear()).slice(2);
+  return d.getDate()+" "+MONTHS[d.getMonth()];
+}
+function fmtTimeFull(t){
+  const d=new Date(t), p=n=>String(n).padStart(2,"0");
+  return d.getDate()+" "+MONTHS[d.getMonth()]+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
+function toast(title, sub, warn){
+  const el=document.createElement("div"); el.className="toast"+(warn?" warn":"");
+  el.innerHTML="<b></b><span></span>"; el.querySelector("b").textContent=title; el.querySelector("span").textContent=sub||"";
+  $("toasts").appendChild(el); setTimeout(()=>{ el.style.opacity="0"; el.style.transition="opacity .3s"; setTimeout(()=>el.remove(),320); }, 3600);
+}
+function closeModal(id){ $(id).classList.add("hidden"); }
+
+/* ---------- DATA GENERATION ---------- */
+function generateCandles(key, tf){
+  const s = SYMBOLS[key], step = TF_MAP[tf]*1000, n = 280;
+  const rnd = mulberry(hashStr(key+tf));
+  const now = Math.floor(Date.now()/step)*step;
+  const vola = s.vola;
+  let p = s.price*(0.94 + rnd()*0.12);
+  let trend = 0;
+  const out = [];
+  const ph1 = rnd()*6.28, ph2 = rnd()*6.28;
+  for(let i=0;i<n;i++){
+    if(i%36===0) trend = (rnd()-0.48)*vola*1.7;
+    const wave = Math.sin(i/31+ph1)*vola*0.75 + Math.sin(i/11+ph2)*vola*0.30;
+    const pull = (s.price-p)/s.price*0.0012;
+    const chg = trend + wave + pull + (rnd()-0.5)*vola*2.6;
+    const o=p, c=o*(1+chg*0.55);
+    const h=Math.max(o,c)*(1+rnd()*vola*0.9);
+    const l=Math.min(o,c)*(1-rnd()*vola*0.9);
+    const v=(0.45+rnd())*(1+Math.abs(chg)/Math.max(vola,1e-9)*0.35)*1200;
+    out.push({t:now-(n-1-i)*step, o,h,l,c,v});
+    p=c;
+  }
+  const f = s.price/out[n-1].c;
+  out.forEach(c=>{ c.o*=f; c.h*=f; c.l*=f; c.c*=f; });
+  return out;
+}
+function computeIndicators(cs){
+  const n=cs.length;
+  const sma=(period)=>{ const a=new Array(n).fill(null); let sum=0;
+    for(let i=0;i<n;i++){ sum+=cs[i].c; if(i>=period) sum-=cs[i-period].c; if(i>=period-1) a[i]=sum/period; } return a; };
+  const ema=(period)=>{ const a=new Array(n).fill(null); const k=2/(period+1); let e=null;
+    for(let i=0;i<n;i++){ e = e===null? cs[i].c : cs[i].c*k+e*(1-k); if(i>=period-1) a[i]=e; } return a; };
+  const ma20=sma(20), ma50=sma(50), ema20=ema(20);
+  const bbMid=ma20, bbUp=new Array(n).fill(null), bbLo=new Array(n).fill(null);
+  for(let i=19;i<n;i++){ let s=0; for(let j=i-19;j<=i;j++) s+=(cs[j].c-bbMid[i])**2; const sd=Math.sqrt(s/20); bbUp[i]=bbMid[i]+2*sd; bbLo[i]=bbMid[i]-2*sd; }
+  let pv=0, vv=0; const vwap=new Array(n).fill(null);
+  for(let i=0;i<n;i++){ const tp=(cs[i].h+cs[i].l+cs[i].c)/3; pv+=tp*cs[i].v; vv+=cs[i].v; vwap[i]=pv/vv; }
+  const rsi=new Array(n).fill(null); let g=0,l=0;
+  for(let i=1;i<n;i++){ const d=cs[i].c-cs[i-1].c, up=Math.max(d,0), dn=Math.max(-d,0);
+    if(i<=14){ g+=up; l+=dn; if(i===14){ g/=14; l/=14; rsi[i]= l===0?100:100-100/(1+g/l); } }
+    else { g=(g*13+up)/14; l=(l*13+dn)/14; rsi[i]= l===0?100:100-100/(1+g/l); } }
+  const e12=ema(12), e26=ema(26), macd=new Array(n).fill(null), signal=new Array(n).fill(null), hist=new Array(n).fill(null);
+  let sig=null; const k=2/10;
+  for(let i=0;i<n;i++){ if(e12[i]!==null&&e26[i]!==null){ macd[i]=e12[i]-e26[i]; sig = sig===null? macd[i] : macd[i]*k+sig*(1-k); signal[i]=sig; hist[i]=macd[i]-sig; } }
+  return {ma20,ma50,ema20,bbMid,bbUp,bbLo,vwap,rsi,macd,signal,hist};
+}
+function buildDisplay(){
+  if(chartType!=="ha"){ dispCandles = candles; return; }
+  dispCandles = candles.map((c,i)=>{
+    const hc=(c.o+c.h+c.l+c.c)/4;
+    const ho = i===0? (c.o+c.c)/2 : (dispCandles[i-1].o+dispCandles[i-1].c)/2;
+    return {t:c.t, o:ho, h:Math.max(c.h,ho,hc), l:Math.min(c.l,ho,hc), c:hc, v:c.v};
+  });
+}
+function effLen(){ return replayPos===null ? candles.length : Math.min(replayPos, candles.length); }
+function viewRange(){
+  const L=effLen();
+  let end = L-1-viewOffset;
+  let start = end-visibleCount+1;
+  if(start<0){ start=0; end=Math.min(L-1, visibleCount-1); }
+  if(end>L-1){ end=L-1; }
+  return {start, end};
+}
+
+/* ---------- REAL MARKET DATA ---------- */
+async function fetchJson(urls){
+  let lastErr=null;
+  for(const u of urls){
+    try{
+      const r = await fetch(u, {headers:{"Accept":"application/json"}});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return await r.json();
+    }catch(e){ lastErr=e; }
+  }
+  throw lastErr || new Error("fetch failed");
+}
+async function fetchBinanceKlines(bSym, tf, limit){
+  limit = limit || 500;
+  const iv = BINANCE_TF[tf] || "1h";
+  const q = "?symbol="+bSym+"&interval="+iv+"&limit="+limit;
+  const data = await fetchJson([
+    "https://data-api.binance.vision/api/v3/klines"+q,
+    "https://api.binance.com/api/v3/klines"+q
+  ]);
+  return data.map(k=>({t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5]}))
+             .filter(c=>isFinite(c.c));
+}
+async function fetchYahooChart(ySym, tf){
+  const [iv, range] = YAHOO_TF[tf] || ["1d","2y"];
+  const u1 = "https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(ySym)+"?interval="+iv+"&range="+range+"&includePrePost=false";
+  const u2 = "https://query2.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(ySym)+"?interval="+iv+"&range="+range+"&includePrePost=false";
+  const data = await fetchJson([u1, u2, "https://corsproxy.io/?url="+encodeURIComponent(u1)]);
+  const res = data && data.chart && data.chart.result && data.chart.result[0];
+  if(!res) throw new Error("Yahoo javob bo'sh");
+  const ts = res.timestamp || [];
+  const q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
+  let out = [];
+  for(let i=0;i<ts.length;i++){
+    if(q.close[i]==null) continue;
+    out.push({t:ts[i]*1000, o:+(q.open[i]??q.close[i]), h:+(q.high[i]??q.close[i]), l:+(q.low[i]??q.close[i]), c:+q.close[i], v:+(q.volume[i]||0)});
+  }
+  if(tf==="4H") out = aggregateCandles(out, 4*3600*1000);
+  if(out.length>800) out = out.slice(-800);
+  return {candles:out, meta:res.meta||{}};
+}
+function aggregateCandles(cs, bucketMs){
+  const map = new Map();
+  cs.forEach(c=>{
+    const b = Math.floor(c.t/bucketMs)*bucketMs;
+    const g = map.get(b);
+    if(!g) map.set(b, {t:b, o:c.o, h:c.h, l:c.l, c:c.c, v:c.v});
+    else { g.h=Math.max(g.h,c.h); g.l=Math.min(g.l,c.l); g.c=c.c; g.v+=c.v; }
+  });
+  return [...map.values()].sort((a,b)=>a.t-b.t);
+}
+let cachedGbpPerUsd = {rate:null, ts:0};
+async function getGbpPerUsdLatest(){
+  if(cachedGbpPerUsd.rate && Date.now()-cachedGbpPerUsd.ts < 3600000) return cachedGbpPerUsd.rate;
+  const d = await fetchJson(["https://api.frankfurter.dev/v1/latest?base=USD&symbols=GBP"]);
+  if(d && d.rates && d.rates.GBP){
+    cachedGbpPerUsd = {rate:d.rates.GBP, ts:Date.now()};
+    return cachedGbpPerUsd.rate;
+  }
+  return null;
+}
+async function fetchSyntheticCandles(key, tf, limit){
+  limit = limit || 500;
+  if(key==="USDJPY"){
+    const [jpy, usd] = await Promise.all([
+      fetchBinanceKlines("BTCJPY", tf, limit),
+      fetchBinanceKlines("BTCUSDT", tf, limit)
+    ]);
+    const byT = {};
+    usd.forEach(c=>{ byT[c.t]=c; });
+    const rows = jpy.filter(j=>byT[j.t] && j.l>0 && j.c>0).map(j=>{
+      const u = byT[j.t];
+      const os = j.o/u.o, cs = j.c/u.c;
+      // h/l: qarama-qarshi ekstremumlar nisbati keskin sakrash beradi — yaqinlashuv:
+      // har ikkala oyoqning yopilishga nisbiy og'ishlarining o'rtachasi
+      const hf = ((j.h/j.c) + (u.c/u.l)) / 2;
+      const lf = ((j.c/j.l) + (u.h/u.c)) / 2;
+      return {t:j.t, o:os, h:Math.max(os,cs)*hf, l:Math.min(os,cs)/lf, c:cs, v:u.v};
+    });
+    // Glitch-filtr: bitta shamda sakrab, keyingi shamda qaytgan noto'g'ri choplarni tozalash
+    for(let i=1;i<rows.length-1;i++){
+      const prev=rows[i-1].c, cur=rows[i].c, nxt=rows[i+1].c;
+      if(Math.abs(cur/prev-1)>0.012 && Math.abs(nxt/prev-1)<0.006){
+        rows[i] = {t:rows[i].t, o:prev, h:prev, l:prev, c:prev, v:rows[i].v};
+      }
+    }
+    // Glitchdan keyingi sham ochilishi ham buzilgan bo'lishi mumkin — tuzatish
+    for(let i=1;i<rows.length;i++){
+      if(Math.abs(rows[i].o/rows[i-1].c-1)>0.012) rows[i].o = rows[i-1].c;
+    }
+    // Foreks cross uchun g'ayritabiiy uchlarni cheklash (±1.5%)
+    rows.forEach(r=>{
+      const mx=Math.max(r.o,r.c), mn=Math.min(r.o,r.c);
+      if(r.h>mx*1.015) r.h=mx*1.015;
+      if(r.l<mn*0.985) r.l=mn*0.985;
+    });
+    return rows;
+  }
+  if(key==="GBPJPY"){
+    const usdJpy = await fetchSyntheticCandles("USDJPY", tf, limit);
+    if(!usdJpy.length) return usdJpy;
+    const start = new Date(usdJpy[0].t - 3*86400000).toISOString().slice(0,10);
+    const end = new Date(Date.now() + 86400000).toISOString().slice(0,10);
+    const d = await fetchJson(["https://api.frankfurter.dev/v1/"+start+".."+end+"?base=USD&symbols=GBP"]);
+    const rates = (d && d.rates) || {};
+    const dates = Object.keys(rates).sort();
+    if(!dates.length) throw new Error("ECB kursi yo'q");
+    let ptr = 0; // ikkala ro'yxat ham tartiblangan — bir o'tishda yuramiz
+    return usdJpy.map(c=>{
+      const ds = new Date(c.t).toISOString().slice(0,10);
+      while(ptr < dates.length-1 && dates[ptr+1] <= ds) ptr++;
+      const gbpUsd = 1 / rates[dates[ptr]].GBP; // GBP/USD = 1 / (GBP per USD)
+      return {t:c.t, o:c.o*gbpUsd, h:c.h*gbpUsd, l:c.l*gbpUsd, c:c.c*gbpUsd, v:c.v};
+    });
+  }
+  throw new Error("sintetik manba yo'q");
+}
+async function loadRealCandles(key, tf){
+  const s = SYMBOLS[key];
+  if(s.synthetic){
+    const cs = await fetchSyntheticCandles(key, tf, 500);
+    if(cs.length<20) throw new Error("yetarli sham yo'q");
+    return {candles:cs, source: key==="GBPJPY" ? "Binance/ECB cross" : "Binance cross"};
+  }
+  if(s.binance){
+    const cs = await fetchBinanceKlines(s.binance, tf, 500);
+    if(cs.length<20) throw new Error("yetarli sham yo'q");
+    return {candles:cs, source:"Binance"};
+  }
+  if(s.yahoo){
+    const r = await fetchYahooChart(s.yahoo, tf);
+    if(r.candles.length<20) throw new Error("yetarli sham yo'q");
+    return {candles:r.candles, source:"Yahoo Finance"};
+  }
+  throw new Error("real manba yo'q");
+}
+function remapDrawings(){
+  const list = drawingsBySymbol[curKey] || [];
+  if(!candles.length) return;
+  const step = TF_MAP[curTF]*1000, t0 = candles[0].t;
+  const fix = pt=>{ if(pt && pt.t) pt.i = (pt.t - t0)/step; };
+  list.forEach(d=>{ fix(d.p1); fix(d.p2); if(d.points) d.points.forEach(fix); });
+}
+function mergeCandles(fresh){
+  if(!fresh || !fresh.length) return;
+  const list = drawingsBySymbol[curKey] || [];
+  const shiftFrom = (pos)=>{
+    list.forEach(d=>{
+      const sh = pt=>{ if(pt && pt.i>=pos) pt.i+=1; };
+      sh(d.p1); sh(d.p2); if(d.points) d.points.forEach(sh);
+    });
+  };
+  fresh.slice().sort((a,b)=>a.t-b.t).forEach(fc=>{
+    const ex = candles.find(c=>c.t===fc.t);
+    if(ex){ Object.assign(ex, fc); return; }
+    const pos = candles.findIndex(c=>c.t>fc.t);
+    if(pos===-1) candles.push(fc);
+    else { candles.splice(pos,0,fc); shiftFrom(pos); }
+  });
+  candles.sort((a,b)=>a.t-b.t);
+}
+function setSourceBadge(){
+  const s = SYMBOLS[curKey], b = $("sourceBadge");
+  if(s.real){
+    b.textContent = "● REAL NARX · " + s.source + ((s.binance || curKey==="USDJPY") ? " jonli" : " (kunlik ECB kursi bilan)");
+    b.style.color = "#26a69a"; b.style.borderColor = "#1d5c52";
+  } else {
+    b.textContent = "DEMO ma'lumot — real narx olinmadi";
+    b.style.color = "var(--yellow)"; b.style.borderColor = "#5a4a1f";
+  }
+}
+
+/* ---------- BINANCE WEBSOCKET (jonli kripto) ---------- */
+let ws = null, wsRetry = 0;
+function closeWS(){
+  if(ws){ try{ ws.onclose=null; ws.close(); }catch(e){} ws=null; }
+}
+function connectWS(){
+  closeWS();
+  const s = SYMBOLS[curKey];
+  if(!s.binance || !s.real) return;
+  const iv = BINANCE_TF[curTF] || "1h";
+  const url = "wss://data-stream.binance.vision/ws/" + s.binance.toLowerCase() + "@kline_" + iv;
+  try{ ws = new WebSocket(url); }catch(e){ return; }
+  ws.onmessage = ev=>{
+    try{
+      const msg = JSON.parse(ev.data), k = msg.kline || (msg.data && msg.data.kline);
+      if(!k) return;
+      const nc = {t:+k.t, o:+k.o, h:+k.h, l:+k.l, c:+k.c, v:+k.v};
+      const last = candles[candles.length-1];
+      if(last && last.t===nc.t) Object.assign(last, nc);
+      else if(!last || nc.t>last.t) candles.push(nc);
+      else return;
+      s.livePrice = nc.c;
+      s.spark.push(nc.c); s.spark.shift();
+      checkAlerts(nc.c);
+      if(live && replayPos===null){
+        indData = computeIndicators(candles); buildDisplay();
+        updateHead(); updateLegend(hoverIdx); draw();
+      }
+    }catch(e){}
+  };
+  ws.onclose = ()=>{
+    ws = null;
+    if(wsRetry < 5 && SYMBOLS[curKey]===s){
+      wsRetry++;
+      setTimeout(()=>{ if(SYMBOLS[curKey]===s) connectWS(); }, 2500);
+    }
+  };
+  ws.onopen = ()=>{ wsRetry = 0; };
+}
+
+/* ---------- LOAD SYMBOL ---------- */
+let loadSeq = 0;
+async function loadSymbol(key, tf){
+  const seq = ++loadSeq;
+  $("rightbar").classList.remove("open"); // mobil panelni yopish
+  curKey = key;
+  if(tf) curTF = tf;
+  const s = SYMBOLS[key];
+  if(!drawingsBySymbol[key]) drawingsBySymbol[key]=[];
+  viewOffset = 0; visibleCount = defaultVisible(); hoverIdx = -1; selDrawing = null; tempDrawing = null;
+  renderDrawingPanel();
+  stopReplay(false);
+  $("headName").textContent = s.name;
+  document.querySelectorAll(".tf-btn").forEach(b=>b.classList.toggle("active", b.dataset.tf===curTF));
+  $("dataLoading").classList.remove("hidden");
+  $("legend").innerHTML = '<div class="l1">'+s.name+'</div><div class="ohlc">Real narxlar yuklanmoqda...</div>';
+  let realOk = false;
+  try{
+    const r = await loadRealCandles(key, curTF);
+    if(seq!==loadSeq) return;
+    candles = r.candles;
+    s.real = true; s.source = r.source;
+    realOk = true;
+  }catch(e){
+    if(seq!==loadSeq) return;
+    candles = generateCandles(key, curTF);
+    s.real = false; s.source = "DEMO";
+    console.warn("Real ma'lumot olinamadi:", e);
+    toast("Real narx ulanmadi", s.name+" uchun demo ma'lumot ko'rsatilmoqda. Internet aloqasini tekshiring.", true);
+  }
+  $("dataLoading").classList.add("hidden");
+  remapDrawings();
+  indData = computeIndicators(candles);
+  buildDisplay();
+  s.livePrice = candles[candles.length-1].c;
+  s.spark.push(s.livePrice); s.spark.shift();
+  document.title = s.name+" "+fmtP(s.livePrice)+" · TradeFree";
+  $("tfBadge").textContent = curTF+" · "+(s.real ? "real" : "demo");
+  setSourceBadge();
+  updateHead();
+  renderWatchlist(); updateLegend(-1); draw();
+  connectWS();
+  saveProfile();
+}
+
+/* ---------- WATCHLIST REAL REFRESH ---------- */
+async function refreshCryptoTickers(){
+  const syms = [...new Set(Object.values(SYMBOLS).filter(s=>s.binance).map(s=>s.binance).concat(["BTCJPY"]))];
+  try{
+    const data = await fetchJson([
+      "https://data-api.binance.vision/api/v3/ticker/24hr?symbols="+encodeURIComponent(JSON.stringify(syms)),
+      "https://api.binance.com/api/v3/ticker/24hr?symbols="+encodeURIComponent(JSON.stringify(syms))
+    ]);
+    const bySym = {};
+    (Array.isArray(data)?data:[data]).forEach(d=>{ bySym[d.symbol]=d; });
+    Object.values(SYMBOLS).forEach(s=>{
+      if(!s.binance) return;
+      const d = bySym[s.binance]; if(!d) return;
+      s.livePrice = parseFloat(d.lastPrice);
+      s.change = parseFloat(d.priceChangePercent);
+      s.real = true; if(s.source==="DEMO") s.source = "Binance";
+      s.spark.push(s.livePrice); s.spark.shift();
+    });
+    // Sintetik juftliklar: USDJPY = BTCJPY/BTCUSDT, GBPJPY = USDJPY × GBP/USD (ECB)
+    try{
+      const uj = SYMBOLS.USDJPY, gj = SYMBOLS.GBPJPY;
+      if(bySym.BTCJPY && bySym.BTCUSDT){
+        uj.livePrice = parseFloat(bySym.BTCJPY.lastPrice) / parseFloat(bySym.BTCUSDT.lastPrice);
+        uj.change = ((1+parseFloat(bySym.BTCJPY.priceChangePercent)/100)/(1+parseFloat(bySym.BTCUSDT.priceChangePercent)/100)-1)*100;
+        uj.real = true; uj.source = "Binance cross";
+        uj.spark.push(uj.livePrice); uj.spark.shift();
+        const gbpPerUsd = await getGbpPerUsdLatest();
+        if(gbpPerUsd){
+          gj.livePrice = uj.livePrice / gbpPerUsd;
+          gj.change = uj.change;
+          gj.real = true; gj.source = "Binance/ECB cross";
+          gj.spark.push(gj.livePrice); gj.spark.shift();
+        }
+      }
+    }catch(e){}
+    if(SYMBOLS[curKey].binance || SYMBOLS[curKey].synthetic) setSourceBadge();
+    renderWatchlist();
+    updateHead();
+  }catch(e){ /* jim — demo holatda qoladi */ }
+}
+async function refreshYahooQuotes(){
+  const list = Object.values(SYMBOLS).filter(s=>s.yahoo && !s.binance);
+  await Promise.allSettled(list.map(async s=>{
+    try{
+      const r = await fetchYahooChart(s.yahoo, "1D");
+      const m = r.meta;
+      const price = m.regularMarketPrice;
+      const prev = m.chartPreviousClose || (r.candles.length>1 ? r.candles[r.candles.length-2].c : price);
+      if(price){
+        s.livePrice = price;
+        s.change = prev ? (price/prev-1)*100 : s.change;
+        s.real = true; if(s.source==="DEMO") s.source = "Yahoo Finance";
+        s.spark.push(price); s.spark.shift();
+      }
+    }catch(e){}
+  }));
+  if(SYMBOLS[curKey].yahoo && !SYMBOLS[curKey].binance) setSourceBadge();
+  renderWatchlist();
+}
+let lastYahooPoll = 0;
+async function pollCurrent(){
+  const s = SYMBOLS[curKey];
+  if(!s.real || replayPos!==null) return;
+  if(s.yahoo && !s.binance){
+    if(Date.now()-lastYahooPoll < 45000) return;
+    lastYahooPoll = Date.now();
+  }
+  try{
+    if(s.binance){
+      const fresh = await fetchBinanceKlines(s.binance, curTF, 3);
+      mergeCandles(fresh);
+    } else if(s.synthetic){
+      const fresh = await fetchSyntheticCandles(curKey, curTF, 4);
+      mergeCandles(fresh);
+    } else if(s.yahoo){
+      const r = await fetchYahooChart(s.yahoo, curTF);
+      mergeCandles(r.candles.slice(-4));
+    } else return;
+    const last = candles[candles.length-1];
+    if(last){
+      s.livePrice = last.c;
+      checkAlerts(last.c);
+      indData = computeIndicators(candles); buildDisplay();
+      if(live){ updateHead(); updateLegend(hoverIdx); draw(); }
+    }
+  }catch(e){}
+}
+
+/* ---------- CANVAS SETUP ---------- */
+function resize(){
+  const prevSpacing = LAYOUT ? spacing() : null; // oyna o'zgarganda sham zichligini saqlash (TV kabi)
+  const wrap = $("chartWrap").getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  CW = Math.max(200, wrap.width); CH = Math.max(200, wrap.height);
+  if(prevSpacing){
+    const nw = CW - AXIS_W - RIGHT_OFFSET;
+    if(nw>100) visibleCount = Math.max(15, Math.min(280, Math.round(nw/prevSpacing)));
+  }
+  canvas.width = CW*DPR; canvas.height = CH*DPR;
+  ctx.setTransform(DVR(),0,0,DPR,0,0);
+  draw();
+}
+function DVR(){ return DPR; }
+new ResizeObserver(()=>resize()).observe($("chartWrap"));
+
+/* ---------- GEOMETRY ---------- */
+const AXIS_W = 76, AXIS_H = 28;
+const RIGHT_OFFSET = 78; // tradingview'dagidek: oxirgi shamdan o'ng tomonda bo'sh joy
+function defaultVisible(){
+  const w = ($("chartWrap").clientWidth || 1200);
+  return Math.max(28, Math.min(220, Math.round((w-AXIS_W-RIGHT_OFFSET)/9)));
+}
+function niceTicks(min, max, target){
+  const span = (max-min) || 1;
+  const step0 = span/(target||7);
+  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const norm = step0/mag;
+  const step = norm<1.5 ? mag : norm<3 ? 2*mag : norm<7 ? 5*mag : 10*mag;
+  const out = [];
+  for(let v=Math.ceil(min/step)*step; v<=max+1e-9; v+=step) out.push(+v.toFixed(10));
+  return out;
+}
+function computeLayout(vr){
+  const plotW = CW-AXIS_W, plotH = CH-AXIS_H;
+  let panes = [{name:"main", frac:1}];
+  const extra = [];
+  if(IND.vol) extra.push({name:"vol", frac:0.16});
+  if(IND.rsi) extra.push({name:"rsi", frac:0.20});
+  if(IND.macd) extra.push({name:"macd", frac:0.20});
+  const totalExtra = extra.reduce((a,e)=>a+e.frac,0);
+  const mainFrac = 1-totalExtra;
+  panes = [{name:"main", frac:mainFrac}, ...extra];
+  let y=0; const L={plotW, plotH, axisW:AXIS_W, axisH:AXIS_H, panes:{}};
+  panes.forEach(pn=>{
+    const h = plotH*pn.frac;
+    L.panes[pn.name] = {y0:y, y1:y+h, h};
+    y+=h;
+  });
+  // price ranges
+  let mn=Infinity, mx=-Infinity, vmx=0;
+  for(let i=vr.start;i<=vr.end;i++){ const c=dispCandles[i]; mn=Math.min(mn,c.l); mx=Math.max(mx,c.h); vmx=Math.max(vmx,c.v); }
+  if(IND.bb){ for(let i=vr.start;i<=vr.end;i++){ if(indData.bbUp[i]){ mx=Math.max(mx,indData.bbUp[i]); mn=Math.min(mn,indData.bbLo[i]); } } }
+  const pad=(mx-mn)*0.09 || mx*0.02 || 1;
+  L.panes.main.min=mn-pad; L.panes.main.max=mx+pad;
+  L.panes.main.vmx=vmx;
+  if(L.panes.vol){ L.panes.vol.min=0; L.panes.vol.max=vmx*1.15||1; }
+  if(L.panes.rsi){ L.panes.rsi.min=0; L.panes.rsi.max=100; }
+  if(L.panes.macd){ let a=Infinity,b=-Infinity;
+    for(let i=vr.start;i<=vr.end;i++){ [indData.macd[i],indData.signal[i],indData.hist[i]].forEach(v=>{ if(v!==null&&v!==undefined){a=Math.min(a,v);b=Math.max(b,v);} }); }
+    const p2=(b-a)*0.15||Math.abs(b)*0.1||1; L.panes.macd.min=a-p2; L.panes.macd.max=b+p2; }
+  return L;
+}
+function spacing(){ return LAYOUT ? (LAYOUT.plotW-RIGHT_OFFSET)/visibleCount : 6; }
+function xFor(i){ return (i - viewRangeCache.start + 0.5)*spacing(); }
+function idxForX(x){ return viewRangeCache.start + x/spacing() - 0.5; }
+function yFor(p, pane){ const P=LAYOUT.panes[pane||"main"]; return P.y1 - (p-P.min)/(P.max-P.min)*P.h; }
+function priceForY(y, pane){ const P=LAYOUT.panes[pane||"main"]; return P.max - (y-P.y0)/P.h*(P.max-P.min); }
+let viewRangeCache = {start:0,end:0};
+
+/* ---------- DRAW ---------- */
+function draw(){
+  if(!candles.length || !CW) return;
+  const vr = viewRange(); viewRangeCache = vr;
+  LAYOUT = computeLayout(vr);
+  const {plotW, plotH} = LAYOUT;
+  ctx.clearRect(0,0,CW,CH);
+  ctx.fillStyle = "#131722"; ctx.fillRect(0,0,CW,CH);
+  ctx.fillStyle = "#1c2030"; ctx.fillRect(plotW,0,AXIS_W,CH);
+
+  /* pane separators + labels */
+  Object.entries(LAYOUT.panes).forEach(([name,P])=>{
+    if(name!=="main"){ ctx.strokeStyle="#2a2e39"; ctx.beginPath(); ctx.moveTo(0,P.y0); ctx.lineTo(plotW,P.y0); ctx.stroke(); }
+    ctx.fillStyle="#787b86"; ctx.font="10px sans-serif"; ctx.textAlign="left";
+    const lbl = {vol:"Hajm", rsi:"RSI 14", macd:"MACD"}[name];
+    if(lbl) ctx.fillText(lbl, 8, P.y0+14);
+  });
+
+  /* grid + price axis (main) — TV'dagi kabi "nice" qadamlar (1/2/5 × 10^n) */
+  const MP = LAYOUT.panes.main;
+  const mainTicks = niceTicks(MP.min, MP.max, 7);
+  ctx.font="11px sans-serif";
+  if(SET.grid){
+    ctx.strokeStyle="#1c2130"; ctx.lineWidth=1;
+    mainTicks.forEach(pr=>{
+      const y = yFor(pr);
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(plotW,y); ctx.stroke();
+    });
+    const stepIdx = Math.ceil(visibleCount/7);
+    ctx.strokeStyle="#1e2533";
+    for(let i=vr.start;i<=vr.end;i+=stepIdx){ const x=xFor(i); ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,plotH); ctx.stroke(); }
+  }
+  // price labels main
+  ctx.textAlign="left";
+  mainTicks.forEach(pr=>{
+    const y = yFor(pr);
+    const ly = Math.max(MP.y0+11, Math.min(y+4, MP.y1-5));
+    ctx.fillStyle="#787b86"; ctx.fillText(fmtP(pr), plotW+8, ly);
+  });
+  if(LAYOUT.panes.rsi){
+    [0,30,50,70,100].forEach(v=>{ const y=yFor(v,"rsi"), P=LAYOUT.panes.rsi; const ly=Math.max(P.y0+11, Math.min(y+4, P.y1-4)); ctx.fillStyle="#787b86"; ctx.fillText(v+"", plotW+8, ly); });
+    if(SET.grid){ ctx.strokeStyle="#232839"; [30,70].forEach(v=>{ const y=yFor(v,"rsi"); ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(plotW,y); ctx.stroke(); ctx.setLineDash([]); }); }
+  }
+  if(LAYOUT.panes.macd){
+    [MP.max].length; // noop
+    const P=LAYOUT.panes.macd;
+    [P.min,(P.min+P.max)/2,P.max].forEach(v=>{ const y=yFor(v,"macd"); ctx.fillStyle="#787b86"; ctx.fillText(fmtP2(v,2), plotW+8, y+4); });
+  }
+  if(LAYOUT.panes.vol){
+    const P=LAYOUT.panes.vol;
+    [P.max].forEach(v=>{ const y=yFor(v,"vol"); ctx.fillStyle="#787b86"; ctx.fillText(fmtVol(v), plotW+8, y+12); });
+  }
+  // time axis
+  ctx.fillStyle="#131722"; ctx.fillRect(0,plotH,plotW,AXIS_H);
+  ctx.strokeStyle="#2a2e39"; ctx.beginPath(); ctx.moveTo(0,plotH); ctx.lineTo(CW,plotH); ctx.stroke();
+  ctx.fillStyle="#787b86"; ctx.textAlign="center";
+  const tStep = Math.max(1, Math.ceil(visibleCount/6));
+  let lastLblX = -999;
+  for(let i=vr.start;i<=vr.end;i+=tStep){
+    const lx = Math.max(34, Math.min(xFor(i), plotW-34));
+    if(lx - lastLblX < 72) continue; // yorliqlar ustma-ust bo'lmasin (mobil)
+    ctx.fillText(fmtTime(dispCandles[i].t), lx, plotH+18);
+    lastLblX = lx;
+  }
+  ctx.textAlign="left";
+
+  const cw = Math.max(1, Math.min(90, spacing()*0.7)); // TV: tana = oraliqning ~70%
+
+  /* volume */
+  if(LAYOUT.panes.vol){
+    for(let i=vr.start;i<=vr.end;i++){
+      const c=dispCandles[i], x=xFor(i);
+      ctx.fillStyle = c.c>=c.o ? "rgba(8,153,129,.55)" : "rgba(242,54,69,.55)";
+      const yT=yFor(c.v,"vol"), yB=LAYOUT.panes.vol.y1;
+      ctx.fillRect(x-cw/2, yT, cw, Math.max(1,yB-yT));
+    }
+  }
+
+  /* main series */
+  if(chartType==="candles"||chartType==="ha"){
+    for(let i=vr.start;i<=vr.end;i++){
+      const c=dispCandles[i], x=xFor(i), up=c.c>=c.o;
+      const col = up? "#089981" : "#f23645";
+      ctx.strokeStyle=col; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(x,yFor(c.h)); ctx.lineTo(x,yFor(c.l)); ctx.stroke();
+      ctx.fillStyle=col;
+      const y1=yFor(Math.max(c.o,c.c)), y2=yFor(Math.min(c.o,c.c));
+      ctx.fillRect(x-cw/2, y1, cw, Math.max(1,y2-y1));
+    }
+  } else if(chartType==="line"||chartType==="area"){
+    ctx.beginPath();
+    for(let i=vr.start;i<=vr.end;i++){ const x=xFor(i), y=yFor(dispCandles[i].c); i===vr.start? ctx.moveTo(x,y):ctx.lineTo(x,y); }
+    if(chartType==="area"){
+      const grd=ctx.createLinearGradient(0,MP.y0,0,MP.y1);
+      grd.addColorStop(0,"rgba(41,98,255,.45)"); grd.addColorStop(1,"rgba(41,98,255,.02)");
+      ctx.save(); ctx.lineTo(xFor(vr.end),MP.y1); ctx.lineTo(xFor(vr.start),MP.y1); ctx.closePath();
+      ctx.fillStyle=grd; ctx.fill(); ctx.restore();
+      ctx.beginPath();
+      for(let i=vr.start;i<=vr.end;i++){ const x=xFor(i), y=yFor(dispCandles[i].c); i===vr.start? ctx.moveTo(x,y):ctx.lineTo(x,y); }
+    }
+    ctx.strokeStyle="#2962ff"; ctx.lineWidth=2; ctx.stroke();
+  }
+
+  /* indicators on main */
+  const drawLine=(arr,color,width,dash)=>{
+    ctx.beginPath(); let started=false;
+    for(let i=vr.start;i<=vr.end;i++){ const v=arr[i]; if(v===null||v===undefined) continue;
+      const x=xFor(i), y=yFor(v); if(!started){ctx.moveTo(x,y);started=true;} else ctx.lineTo(x,y); }
+    ctx.strokeStyle=color; ctx.lineWidth=width||1.6; ctx.setLineDash(dash||[]); ctx.stroke(); ctx.setLineDash([]);
+  };
+  if(IND.bb){
+    ctx.beginPath(); let st=false;
+    for(let i=vr.start;i<=vr.end;i++){ if(!indData.bbUp[i])continue; const x=xFor(i),y=yFor(indData.bbUp[i]); st?ctx.lineTo(x,y):ctx.moveTo(x,y); st=true; }
+    for(let i=vr.end;i>=vr.start;i--){ if(!indData.bbLo[i])continue; ctx.lineTo(xFor(i),yFor(indData.bbLo[i])); }
+    ctx.closePath(); ctx.fillStyle="rgba(155,89,182,.10)"; ctx.fill();
+    drawLine(indData.bbUp,"#9b59b6",1.3); drawLine(indData.bbMid,"rgba(155,89,182,.6)",1.2,[5,4]); drawLine(indData.bbLo,"#9b59b6",1.3);
+  }
+  if(IND.ma20) drawLine(indData.ma20,"#ff9800",1.7);
+  if(IND.ma50) drawLine(indData.ma50,"#2962ff",1.7);
+  if(IND.ema20) drawLine(indData.ema20,"#26a69a",1.7);
+  if(IND.vwap) drawLine(indData.vwap,"#f5c542",1.5,[6,3]);
+
+  /* RSI pane */
+  if(LAYOUT.panes.rsi){
+    drawLinePane(indData.rsi,"rsi","#c2185b",1.8);
+  }
+  /* MACD pane */
+  if(LAYOUT.panes.macd){
+    const P=LAYOUT.panes.macd, y0=yFor(0,"macd");
+    ctx.strokeStyle="#363c4e"; ctx.beginPath(); ctx.moveTo(0,y0); ctx.lineTo(plotW,y0); ctx.stroke();
+    for(let i=vr.start;i<=vr.end;i++){ const hv=indData.hist[i]; if(hv===null||hv===undefined)continue;
+      const x=xFor(i), y=yFor(hv,"macd");
+      ctx.fillStyle = hv>=0? "rgba(8,153,129,.7)":"rgba(242,54,69,.7)";
+      ctx.fillRect(x-cw/2, Math.min(y0,y), cw, Math.max(1,Math.abs(y-y0))); }
+    drawLinePane(indData.macd,"macd","#2962ff",1.6);
+    drawLinePane(indData.signal,"macd","#ff9800",1.6);
+  }
+
+  /* last price line + tag */
+  const li = vr.end, lastC = dispCandles[li];
+  if(SET.lastPrice && li>=vr.start && viewOffset===0 && replayPos===null){
+    const y=yFor(lastC.c);
+    ctx.strokeStyle = lastC.c>=lastC.o? "rgba(8,153,129,.55)":"rgba(242,54,69,.55)";
+    ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(plotW,y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = lastC.c>=lastC.o? "#089981":"#f23645";
+    roundRect(plotW+2,y-10,AXIS_W-4,20,4); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="bold 11px sans-serif"; ctx.fillText(fmtP(lastC.c), plotW+7, y+4); ctx.font="11px sans-serif";
+  }
+
+  /* drawings */
+  if(showDrawings){
+    (drawingsBySymbol[curKey]||[]).forEach(d=>drawDrawing(d, d===selDrawing));
+    if(tempDrawing) drawDrawing(tempDrawing, true);
+  }
+
+  /* axis separator */
+  ctx.strokeStyle="#2a2e39"; ctx.beginPath(); ctx.moveTo(plotW,0); ctx.lineTo(plotW,CH); ctx.stroke();
+
+  /* crosshair */
+  if(mouse && mouse.x<plotW && mouse.y<plotH && hoverIdx>=vr.start && hoverIdx<=vr.end){
+    const x=xFor(Math.round(hoverIdx));
+    ctx.strokeStyle="rgba(150,155,170,.65)"; ctx.setLineDash([5,5]); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,plotH); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,mouse.y); ctx.lineTo(plotW,mouse.y); ctx.stroke(); ctx.setLineDash([]);
+    // price tag
+    const pr = priceForY(mouse.y, paneAtY(mouse.y));
+    ctx.fillStyle="#363c4e"; roundRect(plotW+2, mouse.y-10, AXIS_W-4, 20, 4); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="11px sans-serif"; ctx.fillText(fmtP(pr), plotW+7, mouse.y+4);
+    // time tag
+    const tl = fmtTimeFull(dispCandles[Math.round(hoverIdx)].t);
+    ctx.font="11px sans-serif"; const tw=ctx.measureText(tl).width+14;
+    ctx.fillStyle="#363c4e"; roundRect(Math.min(Math.max(x-tw/2,2), plotW-tw-2), plotH+4, tw, 20, 4); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.fillText(tl, Math.min(Math.max(x-tw/2,2), plotW-tw-2)+7, plotH+18);
+  }
+}
+function drawLinePane(arr,pane,color,w){
+  const vr=viewRangeCache;
+  ctx.beginPath(); let st=false;
+  for(let i=vr.start;i<=vr.end;i++){ const v=arr[i]; if(v===null||v===undefined)continue;
+    const x=xFor(i), y=yFor(v,pane); st?ctx.lineTo(x,y):ctx.moveTo(x,y); st=true; }
+  ctx.strokeStyle=color; ctx.lineWidth=w||1.6; ctx.stroke();
+}
+function paneAtY(y){
+  for(const n of ["main","vol","rsi","macd"]){ const P=LAYOUT.panes[n]; if(P && y>=P.y0 && y<=P.y1) return n; }
+  return "main";
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+/* ---------- DRAWINGS ---------- */
+function pointXY(p){ return {x:xFor(p.i), y:yFor(p.p)}; }
+function hexA(hex, a){
+  if(!hex || hex[0]!=="#") return "rgba(8,153,129,"+a+")";
+  let h = hex.slice(1);
+  if(h.length===3) h = h.split("").map(c=>c+c).join("");
+  const n = parseInt(h,16);
+  return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+}
+function drawDrawing(d, selected){
+  const col = d.color || "#089981";
+  const lw = d.width || 1.8;
+  ctx.strokeStyle=col; ctx.lineWidth= selected? Math.max(lw,2.2):lw;
+  const handle=(pt)=>{ const q=pointXY(pt); ctx.beginPath(); ctx.arc(q.x,q.y,5,0,7); ctx.fillStyle="#fff"; ctx.fill(); ctx.strokeStyle="#2962ff"; ctx.lineWidth=2; ctx.stroke(); };
+  if(d.type==="hline"){
+    const y=yFor(d.p1.p);
+    ctx.setLineDash([2,0]); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(LAYOUT.plotW,y); ctx.stroke(); ctx.setLineDash([]);
+    const fs = d.fontSize || 11;
+    ctx.fillStyle=col; ctx.font=fs+"px sans-serif"; ctx.fillText(fmtP(d.p1.p), 8, y-fs*0.55);
+    if(selected) handle(d.p1);
+  } else if(d.type==="trend"||d.type==="ray"){
+    const a=pointXY(d.p1), b=pointXY(d.p2);
+    let bx=b.x, by=b.y;
+    if(d.type==="ray"){ const dx=b.x-a.x, dy=b.y-a.y, ext=3000; const len=Math.hypot(dx,dy)||1; bx=a.x+dx/len*ext; by=a.y+dy/len*ext; }
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(bx,by); ctx.stroke();
+    if(selected){ handle(d.p1); handle(d.p2); }
+  } else if(d.type==="rect"){
+    const a=pointXY(d.p1), b=pointXY(d.p2);
+    ctx.fillStyle=hexA(col,0.14); ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
+    ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);
+    if(selected){ handle(d.p1); handle(d.p2); }
+  } else if(d.type==="fib"){
+    const a=pointXY(d.p1), b=pointXY(d.p2);
+    const levels=[0,0.236,0.382,0.5,0.618,0.786,1];
+    const cols=["#787b86","#089981","#089981","#f5c542","#089981","#089981","#f23645"];
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    levels.forEach((lv,k)=>{
+      const y=a.y+(b.y-a.y)*lv, pr=d.p1.p+(d.p2.p-d.p1.p)*lv;
+      const lc = d.color || cols[k];
+      ctx.strokeStyle=lc; ctx.beginPath(); ctx.moveTo(a.x,y); ctx.lineTo(b.x,y); ctx.stroke();
+      const fs = d.fontSize || 11;
+      ctx.fillStyle=lc; ctx.font=fs+"px sans-serif"; ctx.fillText((lv*100).toFixed(1)+"% · "+fmtP(pr), Math.max(a.x,b.x)+6, y+fs*0.35);
+    });
+    if(selected){ handle(d.p1); handle(d.p2); }
+  } else if(d.type==="brush"){
+    ctx.beginPath();
+    d.points.forEach((pt,k)=>{ const q=pointXY(pt); k===0?ctx.moveTo(q.x,q.y):ctx.lineTo(q.x,q.y); });
+    ctx.stroke();
+  } else if(d.type==="measure"){
+    const a=pointXY(d.p1), b=pointXY(d.p2);
+    ctx.setLineDash([5,4]); ctx.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y)); ctx.setLineDash([]);
+    const dp=d.p2.p-d.p1.p, pct=d.p1.p? dp/d.p1.p*100:0, bars=Math.round(Math.abs(d.p2.i-d.p1.i));
+    const txt = fmtP(Math.abs(dp))+" ("+(pct>=0?"+":"")+pct.toFixed(2)+"%) · "+bars+" bar";
+    ctx.font="11px sans-serif"; const tw=ctx.measureText(txt).width+16;
+    const lx=Math.min(Math.max(a.x,4), LAYOUT.plotW-tw-4), ly=Math.max(a.y,b.y)+8;
+    ctx.fillStyle="rgba(28,32,48,.95)"; roundRect(lx,ly,tw,22,5); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.fillText(txt, lx+8, ly+15);
+  }
+}
+function distToSeg(px,py,ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy||1;
+  let t=((px-ax)*dx+(py-ay)*dy)/L2; t=Math.max(0,Math.min(1,t));
+  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+}
+function hitDrawing(d, x, y){
+  if(d.type==="hline") return Math.abs(y-yFor(d.p1.p))<7;
+  if(d.type==="brush") return d.points.some(pt=>{ const q=pointXY(pt); return Math.hypot(x-q.x,y-q.y)<8; });
+  const a=pointXY(d.p1), b=pointXY(d.p2);
+  if(d.type==="fib"){
+    if(distToSeg(x,y,a.x,a.y,b.x,b.y)<8) return true;
+    const levels=[0,0.236,0.382,0.5,0.618,0.786,1];
+    return levels.some(lv=>{ const yy=a.y+(b.y-a.y)*lv; return Math.abs(y-yy)<6 && x>=Math.min(a.x,b.x)-8 && x<=Math.max(a.x,b.x)+8; });
+  }
+  if(d.type==="rect"){
+    const near=(p,q)=>Math.abs(p-q)<7;
+    return (near(x,a.x)||near(x,b.x)) && y>=Math.min(a.y,b.y)-6 && y<=Math.max(a.y,b.y)+6 ||
+           (near(y,a.y)||near(y,b.y)) && x>=Math.min(a.x,b.x)-6 && x<=Math.max(a.x,b.x)+6;
+  }
+  return distToSeg(x,y,a.x,a.y,b.x,b.y)<8 || Math.hypot(x-a.x,y-a.y)<9 || Math.hypot(x-b.x,y-b.y)<9;
+}
+function cloneDrawing(d){ return JSON.parse(JSON.stringify(d)); }
+
+/* ---------- LEGEND ---------- */
+function updateLegend(idx){
+  const s=SYMBOLS[curKey];
+  const i = (idx>=0 && idx<dispCandles.length)? idx : effLen()-1;
+  const c = dispCandles[i];
+  if(!c){ $("legend").innerHTML=""; return; }
+  const up=c.c>=c.o, col= up? "#26a69a":"#ef5350";
+  const chgPct = (dispCandles[effLen()-1].c - dispCandles[Math.max(0,effLen()-1-24)].c)/dispCandles[Math.max(0,effLen()-1-24)].c*100;
+  let indTxt="";
+  const iv=(arr)=> arr && arr[i]!==null && arr[i]!==undefined ? fmtP(arr[i]) : "—";
+  if(IND.ma20) indTxt+=`<span class="ind">MA20 <b style="color:#ff9800">${iv(indData.ma20)}</b></span> `;
+  if(IND.ema20) indTxt+=`<span class="ind">EMA20 <b style="color:#26a69a">${iv(indData.ema20)}</b></span> `;
+  if(IND.ma50) indTxt+=`<span class="ind">MA50 <b style="color:#2962ff">${iv(indData.ma50)}</b></span> `;
+  if(IND.vwap) indTxt+=`<span class="ind">VWAP <b style="color:#f5c542">${iv(indData.vwap)}</b></span> `;
+  if(IND.rsi && indData.rsi[i]!=null) indTxt+=`<span class="ind">RSI <b style="color:#e91e63">${indData.rsi[i].toFixed(1)}</b></span> `;
+  $("legend").innerHTML =
+    `<div class="l1">${s.name} <span>${curTF} · ${s.desc}</span></div>`+
+    `<div class="ohlc">${fmtTimeFull(c.t)} &nbsp; O <b style="color:${col}">${fmtP(c.o)}</b> H <b style="color:${col}">${fmtP(c.h)}</b> L <b style="color:${col}">${fmtP(c.l)}</b> C <b style="color:${col}">${fmtP(c.c)}</b> <b style="color:${col}">${(c.c-c.o>=0?"+":"")}${fmtP(c.c-c.o)}</b> <span style="color:${col}">(${(c.o?((c.c-c.o)/c.o*100):0).toFixed(2)}%)</span></div>`+
+    `<div>${indTxt}<span class="ind">Hajm <b style="color:#9598a1">${fmtVol(c.v)}</b></span> <span style="color:${chgPct>=0?"#26a69a":"#ef5350"}">${chgPct>=0?"+":""}${chgPct.toFixed(2)}%</span></div>`;
+}
+
+/* ---------- POINTER INTERACTION ---------- */
+function evPos(e){ const r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
+function snapPoint(x,y){
+  let idx = idxForX(x);
+  idx = Math.max(0, Math.min(effLen()-1, idx));
+  let pr = priceForY(y, paneAtY(y));
+  if(magnet && dispCandles[Math.round(idx)]){
+    const c=dispCandles[Math.round(idx)];
+    const cands=[c.o,c.h,c.l,c.c];
+    let best=cands[0], bd=Infinity;
+    cands.forEach(v=>{ const d=Math.abs(v-pr); if(d<bd){bd=d;best=v;} });
+    pr = best;
+  }
+  const ri = Math.round(idx);
+  return {i: ri, p: pr, t: (dispCandles[ri] ? dispCandles[ri].t : undefined)};
+}
+canvas.addEventListener("pointerdown", e=>{
+  canvas.setPointerCapture(e.pointerId);
+  const pos=evPos(e); mouse=pos;
+  activePointers.set(e.pointerId, pos);
+  if(activePointers.size===2){
+    const pts=[...activePointers.values()];
+    pinchState={
+      dist: Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y),
+      centerIdx: idxForX((pts[0].x+pts[1].x)/2),
+      startVisible: visibleCount
+    };
+    dragState=null; tempDrawing=null;
+    setTool("select");
+    return;
+  }
+  const vr=viewRangeCache;
+  if(pos.x>CW-AXIS_W || pos.y>CH-AXIS_H) return;
+  updateHover(pos);
+  if(tool!=="select" && tool!=="measure" || tool==="measure"){
+    if(tool==="hline"){
+      const pt=snapPoint(pos.x,pos.y);
+      const nd = {type:"hline", p1:{i:pt.i,p:pt.p,t:pt.t}, p2:null};
+      drawingsBySymbol[curKey].push(nd);
+      selDrawing = nd;
+      setTool("select"); draw(); saveProfile(); renderDrawingPanel(); return;
+    }
+    const pt=snapPoint(pos.x,pos.y);
+    if(tool==="brush") tempDrawing={type:"brush", points:[pt]};
+    else tempDrawing={type:tool, p1:pt, p2:{i:pt.i,p:pt.p}};
+    dragState={mode:"draw"}; draw(); return;
+  }
+  // select mode: hit drawing?
+  if(showDrawings && !locked){
+    const list=drawingsBySymbol[curKey]||[];
+    for(let k=list.length-1;k>=0;k--){
+      if(hitDrawing(list[k], pos.x, pos.y)){
+        selDrawing=list[k];
+        dragState={mode:"move", orig:cloneDrawing(list[k]), start:{i:idxForX(pos.x), p:priceForY(pos.y,"main")}};
+        renderDrawingPanel();
+        draw(); return;
+      }
+    }
+  }
+  selDrawing=null;
+  renderDrawingPanel();
+  dragState={mode:"pan", startX:pos.x, startOffset:viewOffset};
+  canvas.classList.add("panning");
+});
+canvas.addEventListener("pointermove", e=>{
+  const pos=evPos(e); mouse=pos;
+  if(activePointers.has(e.pointerId)) activePointers.set(e.pointerId, pos);
+  if(pinchState && activePointers.size>=2){
+    const pts=[...activePointers.values()];
+    const dist=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+    const mid={x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2};
+    if(dist>10 && pinchState.dist>10){
+      visibleCount=Math.max(15, Math.min(280, Math.round(pinchState.startVisible*(pinchState.dist/dist))));
+      const sp = LAYOUT ? (LAYOUT.plotW-RIGHT_OFFSET)/visibleCount : spacing();
+      const maxOff=Math.max(0, effLen()-visibleCount);
+      const vo=effLen()-visibleCount-(pinchState.centerIdx - mid.x/sp + 0.5);
+      viewOffset=Math.max(0, Math.min(maxOff, Math.round(vo)));
+    }
+    mouse=mid; updateHover(mid); updateLegend(Math.round(hoverIdx)); draw();
+    return;
+  }
+  updateHover(pos);
+  if(dragState){
+    if(dragState.mode==="pan"){
+      const dIdx = Math.round((pos.x-dragState.startX)/spacing());
+      const maxOff = Math.max(0, effLen()-visibleCount);
+      viewOffset = Math.max(0, Math.min(maxOff, dragState.startOffset + dIdx));
+    } else if(dragState.mode==="draw" && tempDrawing){
+      const pt=snapPoint(pos.x,pos.y);
+      if(tempDrawing.type==="brush") tempDrawing.points.push(pt);
+      else tempDrawing.p2=pt;
+    } else if(dragState.mode==="move" && selDrawing && dragState.orig){
+      const o=dragState.orig;
+      const di = Math.round(idxForX(pos.x)) - Math.round(dragState.start.i);
+      const dp = priceForY(pos.y,"main") - dragState.start.p;
+      const mv=(pt)=>({i:pt.i+di, p:pt.p+dp, t:(pt.t!==undefined ? pt.t + di*TF_MAP[curTF]*1000 : undefined)});
+      if(o.type==="brush") selDrawing.points=o.points.map(mv);
+      else { selDrawing.p1=mv(o.p1); if(o.p2) selDrawing.p2=mv(o.p2); }
+    }
+  }
+  updateLegend(Math.round(hoverIdx));
+  draw();
+});
+canvas.addEventListener("pointerup", e=>{
+  activePointers.delete(e.pointerId);
+  if(activePointers.size<2) pinchState=null;
+  if(activePointers.size===1){ dragState=null; canvas.classList.remove("panning"); }
+  if(dragState && dragState.mode==="draw" && tempDrawing){
+    let committed = false;
+    if(tempDrawing.type==="measure"){ /* temp only */ committed = true; }
+    else if(tempDrawing.type==="brush"){ if(tempDrawing.points.length>1){ drawingsBySymbol[curKey].push(tempDrawing); selDrawing=tempDrawing; committed = true; } }
+    else if(Math.abs(tempDrawing.p2.i-tempDrawing.p1.i)>=1 || Math.abs(tempDrawing.p2.p-tempDrawing.p1.p)>0){
+      drawingsBySymbol[curKey].push(tempDrawing);
+      selDrawing=tempDrawing;
+      committed = true;
+    }
+    tempDrawing=null;
+    // Chizma tugagach — avtomatik "Tanlash" rejimiga qaytish:
+    // endi ekranga tekinganda yana shu asbob emas, grafik suriladi/tanlanadi
+    if(committed){ setTool("select"); renderDrawingPanel(); }
+  }
+  dragState=null; canvas.classList.remove("panning"); draw();
+  saveProfile();
+});
+canvas.addEventListener("pointercancel", e=>{
+  activePointers.delete(e.pointerId);
+  pinchState=null; dragState=null; tempDrawing=null; canvas.classList.remove("panning");
+  setTool("select");
+  draw();
+});
+canvas.addEventListener("pointerleave", e=>{
+  activePointers.delete(e.pointerId);
+  mouse=null; hoverIdx=-1; updateLegend(-1); draw();
+});
+canvas.addEventListener("dblclick", ()=>{ resetView(); });
+canvas.addEventListener("wheel", e=>{
+  e.preventDefault();
+  const pos=evPos(e);
+  const beforeIdx = idxForX(pos.x);
+  const f = e.deltaY<0 ? 0.88 : 1.14;
+  visibleCount = Math.max(15, Math.min(260, Math.round(visibleCount*f)));
+  const vr=viewRange();
+  const maxOff=Math.max(0, effLen()-visibleCount);
+  viewOffset=Math.max(0,Math.min(maxOff,viewOffset));
+  draw();
+},{passive:false});
+function updateHover(pos){
+  const idx = idxForX(pos.x);
+  hoverIdx = Math.max(0, Math.min(effLen()-1, Math.round(idx)));
+}
+function resetView(){ visibleCount=defaultVisible(); viewOffset=0; draw(); }
+document.addEventListener("keydown", e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"||e.target.tagName==="SELECT") {
+    if(e.key==="Escape") e.target.blur();
+    return;
+  }
+  if(e.key==="/" ){ e.preventDefault(); $("symbolSearch").focus(); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="z"){ e.preventDefault(); undoDrawing(); }
+  if((e.key==="Delete"||e.key==="Backspace") && selDrawing){
+    drawingsBySymbol[curKey]=drawingsBySymbol[curKey].filter(d=>d!==selDrawing);
+    selDrawing=null; draw(); saveProfile(); renderDrawingPanel(); toast("Chizma o'chirildi","");
+  }
+  const toolKeys={v:"select",t:"trend",h:"hline",r:"ray",b:"brush",m:"measure"};
+  if(toolKeys[e.key.toLowerCase()]) setTool(toolKeys[e.key.toLowerCase()]);
+  if(e.key==="ArrowLeft"){ viewOffset=Math.min(Math.max(0,effLen()-visibleCount),viewOffset+3); draw(); }
+  if(e.key==="ArrowRight"){ viewOffset=Math.max(0,viewOffset-3); draw(); }
+});
+function undoDrawing(){
+  const l=drawingsBySymbol[curKey]||[];
+  if(l.length){ l.pop(); selDrawing=null; draw(); saveProfile(); renderDrawingPanel(); toast("Amal bekor qilindi","Oxirgi chizma o'chirildi."); }
+}
+
+/* ---------- CHIZMA TAHRIRLASH PANELI (rang / qalinlik / yozuv) ---------- */
+const DRAW_TITLES = {trend:"Trend chizig'i", hline:"Gorizontal chiziq", ray:"Nur", fib:"Fibonachchi", rect:"To'rtburchak", brush:"Cho'tka", measure:"O'lchov"};
+const DRAW_PALETTE = ["#2962ff","#089981","#f23645","#ff9800","#9b59b6","#f5c542","#26c6da","#e91e63","#ffffff","#787b86"];
+function renderDrawingPanel(){
+  const p = $("drawPanel");
+  if(!p) return;
+  if(!selDrawing || !showDrawings){ p.classList.add("hidden"); return; }
+  p.classList.remove("hidden");
+  $("drawPanelTitle").textContent = DRAW_TITLES[selDrawing.type] || "Chizma";
+  const eff = selDrawing.color || "#089981";
+  document.querySelectorAll(".dp-swatch").forEach(b=>b.classList.toggle("active", b.dataset.c.toLowerCase()===eff.toLowerCase()));
+  const cc = $("dpCustomColor");
+  if(cc && /^#[0-9a-f]{6}$/i.test(eff)) cc.value = eff;
+  const w = selDrawing.width || 1.8;
+  document.querySelectorAll(".dp-wbtn").forEach(b=>b.classList.toggle("active", Math.abs(parseFloat(b.dataset.w)-w)<0.01));
+  const showFont = (selDrawing.type==="fib" || selDrawing.type==="hline");
+  $("dpFontWrap").style.display = showFont ? "flex" : "none";
+  if(showFont) $("dpFont").value = selDrawing.fontSize || 11;
+}
+function deleteSelectedDrawing(){
+  if(!selDrawing) return;
+  drawingsBySymbol[curKey] = (drawingsBySymbol[curKey]||[]).filter(d=>d!==selDrawing);
+  selDrawing = null;
+  draw(); saveProfile(); renderDrawingPanel();
+}
+function duplicateDrawing(){
+  if(!selDrawing) return;
+  const c = JSON.parse(JSON.stringify(selDrawing));
+  const step = TF_MAP[curTF]*1000;
+  const off = pt=>{ if(!pt) return; pt.i += 3; if(pt.t!==undefined) pt.t += 3*step; };
+  off(c.p1); off(c.p2);
+  if(c.points) c.points.forEach(off);
+  drawingsBySymbol[curKey].push(c);
+  selDrawing = c;
+  draw(); saveProfile(); renderDrawingPanel();
+}
+function initDrawPanel(){
+  $("dpColors").innerHTML = DRAW_PALETTE.map(c=>'<button class="dp-swatch" data-c="'+c+'" style="background:'+c+'" title="'+c+'"></button>').join("");
+  $("dpColors").addEventListener("click", e=>{
+    const b = e.target.closest(".dp-swatch");
+    if(!b || !selDrawing) return;
+    selDrawing.color = b.dataset.c;
+    draw(); saveProfile(); renderDrawingPanel();
+  });
+  $("dpCustomColor").addEventListener("input", e=>{
+    if(!selDrawing) return;
+    selDrawing.color = e.target.value;
+    draw(); saveProfile(); renderDrawingPanel();
+  });
+  $("dpWidths").addEventListener("click", e=>{
+    const b = e.target.closest(".dp-wbtn");
+    if(!b || !selDrawing) return;
+    selDrawing.width = parseFloat(b.dataset.w);
+    draw(); saveProfile(); renderDrawingPanel();
+  });
+  $("dpFont").addEventListener("input", e=>{
+    if(!selDrawing) return;
+    selDrawing.fontSize = +e.target.value;
+    draw(); saveProfile();
+  });
+  $("dpDup").addEventListener("click", duplicateDrawing);
+  $("dpDel").addEventListener("click", deleteSelectedDrawing);
+  $("dpClose").addEventListener("click", ()=>{ selDrawing=null; draw(); renderDrawingPanel(); });
+}
+
+/* ---------- TOOLS UI ---------- */
+function setTool(t){
+  tool=t;
+  document.querySelectorAll("#leftbar .tool[data-tool]").forEach(b=>b.classList.toggle("active", b.dataset.tool===t));
+  canvas.classList.toggle("drawing", t!=="select");
+  if(t!=="select" && !locked) { /* hint */ }
+}
+document.querySelectorAll("#leftbar .tool[data-tool]").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    setTool(b.dataset.tool);
+    const hints={trend:"Trend chizig'i: grafikda bosib sudrang",hline:"Gorizontal chiziq: darajani bosing",ray:"Nur chizig'i: yo'nalishni torting",fib:"Fibonachchi: yuqori va past nuqtani belgilang",rect:"To'rtburchak: hududni belgilang",brush:"Cho'tka: erkin chizing",measure:"O'lchash: masofa va foizni ko'ring",select:"Tanlash rejimi: chizmani sudrab ko'chiring"};
+    if(hints[b.dataset.tool]) toast(b.title.split("(")[0].trim(), hints[b.dataset.tool]);
+  });
+});
+$("magnetBtn").addEventListener("click", function(){ magnet=!magnet; this.classList.toggle("toggled",magnet); toast("Magnit "+(magnet?"yoqildi":"o'chirildi"), magnet?"Endi nuqtalar sham OHLC ga yopishadi.":"Erkin joylashtirish."); });
+$("lockBtn").addEventListener("click", function(){ locked=!locked; this.classList.toggle("toggled",locked); toast(locked?"Chizmalar qulflandi":"Qulf ochildi", locked?"Endi chizmalarni ko'chirish mumkin emas.":"Chizmalarni yana tahrirlasangiz bo'ladi."); draw(); });
+$("eyeBtn").addEventListener("click", function(){ showDrawings=!showDrawings; this.classList.toggle("toggled",showDrawings); draw(); renderDrawingPanel(); });
+$("undoBtn").addEventListener("click", undoDrawing);
+$("trashBtn").addEventListener("click", ()=>{ drawingsBySymbol[curKey]=[]; selDrawing=null; draw(); saveProfile(); renderDrawingPanel(); toast("Barcha chizmalar o'chirildi", SYMBOLS[curKey].name+" uchun."); });
+
+/* ---------- TIMEFRAME / TYPE ---------- */
+document.querySelectorAll(".tf-btn").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    if(curTF===b.dataset.tf) return;
+    curTF=b.dataset.tf;
+    stopReplay(false);
+    loadSymbol(curKey, curTF);
+    toast("Interval: "+curTF, SYMBOLS[curKey].name+" — yangi ma'lumotlar yuklandi.");
+  });
+});
+document.querySelectorAll(".type-btn").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    chartType=b.dataset.type;
+    document.querySelectorAll(".type-btn").forEach(x=>x.classList.toggle("active",x===b));
+    buildDisplay(); updateLegend(hoverIdx); draw();
+    saveProfile();
+  });
+});
+
+/* ---------- INDICATORS / SETTINGS ---------- */
+$("indBtn").addEventListener("click", e=>{
+  e.stopPropagation();
+  const d=$("indDrop"), r=$("indBtn").getBoundingClientRect();
+  d.style.left = Math.min(r.left, window.innerWidth-290)+"px";
+  d.style.top = (r.bottom+4)+"px";
+  d.classList.toggle("hidden");
+});
+$("settingsBtn").addEventListener("click", e=>{ e.stopPropagation(); $("settingsDrop").classList.toggle("hidden"); });
+document.addEventListener("click", e=>{
+  if(!$("indDrop").contains(e.target) && e.target.id!=="indBtn") $("indDrop").classList.add("hidden");
+  if(!$("userDrop").contains(e.target) && e.target.id!=="userAvatar") $("userDrop").classList.add("hidden");
+  if(!$("bellDrop").contains(e.target) && e.target.id!=="bellBtn" && !e.target.closest("#bellBtn")) $("bellDrop").classList.add("hidden");
+  if(!$("settingsDrop").contains(e.target) && !$("settingsBtn").contains(e.target)) $("settingsDrop").classList.add("hidden");
+  if(!$("searchWrap").contains(e.target)) $("searchDrop").classList.add("hidden");
+});
+document.querySelectorAll("[data-ind]").forEach(cb=>{
+  cb.addEventListener("change", ()=>{
+    IND[cb.dataset.ind]=cb.checked;
+    if(cb.dataset.ind==="vol") SET.vol=cb.checked;
+    draw();
+    saveProfile();
+    toast("Indikator yangilandi", cb.closest("label").textContent.trim()+" — "+(cb.checked?"yoqildi":"o'chirildi"));
+  });
+});
+$("setGrid").addEventListener("change", e=>{ SET.grid=e.target.checked; draw(); saveProfile(); });
+$("setLastPrice").addEventListener("change", e=>{ SET.lastPrice=e.target.checked; draw(); saveProfile(); });
+$("setVol").addEventListener("change", e=>{ IND.vol=e.target.checked; document.querySelector('[data-ind="vol"]').checked=e.target.checked; draw(); saveProfile(); });
+
+/* ---------- LIVE TICK (faqat DEMO zaxira uchun; real narxlar WS/polling dan) ---------- */
+let tickN=0;
+function checkAlerts(price){
+  const s = SYMBOLS[curKey];
+  const beforeLen = alerts.length;
+  alerts = alerts.filter(a=>{
+    if(a.key!==curKey) return true;
+    const hit = a.cond==="above" ? price>=a.price : price<=a.price;
+    if(hit){ toast("🔔 Narx alerti!", s.name+" "+fmtP(price)+" — "+(a.cond==="above"?"yuqoriga":"pastga")+" kesib o'tdi ("+fmtP(a.price)+")"); return false; }
+    return true;
+  });
+  if(alerts.length!==beforeLen) saveProfile();
+}
+function tick(){
+  tickN++;
+  const anyDemo = Object.values(SYMBOLS).some(s=>!s.real);
+  if(anyDemo){
+    Object.values(SYMBOLS).forEach(s=>{
+      if(s.real) return; // real simvollarni buzmaymiz
+      const pct=(Math.random()-0.5)*s.vola*0.55;
+      s.livePrice*= (1+pct);
+      s.change += pct*100*0.4;
+      s.spark.push(s.livePrice); s.spark.shift();
+    });
+  }
+  // demo grafik (faqat real manba ulanmaganda)
+  const cur = SYMBOLS[curKey];
+  if(!cur.real && live && replayPos===null && candles.length){
+    const s=cur;
+    const last=candles[candles.length-1];
+    const pct=(Math.random()-0.5)*s.vola*0.6;
+    last.c*= (1+pct);
+    last.h=Math.max(last.h,last.c); last.l=Math.min(last.l,last.c);
+    last.v*= (0.92+Math.random()*0.18);
+    s.livePrice=last.c;
+    if(tickN%6===0){
+      const step=TF_MAP[curTF]*1000;
+      candles.push({t:last.t+step, o:last.c, h:last.c, l:last.c, c:last.c, v:last.v*0.4});
+      indData=computeIndicators(candles);
+      buildDisplay();
+    } else if(tickN%3===0){
+      indData=computeIndicators(candles); buildDisplay();
+    }
+    checkAlerts(last.c);
+    updateHead(); updateLegend(hoverIdx); draw();
+  }
+  if(anyDemo) renderWatchlistVals();
+  if($("screenerPanel").classList.contains("open")) renderScreener();
+}
+function updateHead(){
+  const s=SYMBOLS[curKey];
+  $("headPrice").textContent=fmtP(s.livePrice);
+  const hc=$("headChange");
+  hc.textContent=(s.change>=0?"+":"")+s.change.toFixed(2)+"%";
+  hc.className = s.change>=0? "up":"dn";
+  document.title = s.name+" "+fmtP(s.livePrice)+" · TradeFree";
+}
+
+/* ---------- WATCHLIST ---------- */
+function sparkLine(cv, data, up){
+  const c2=cv.getContext("2d"), w=cv.width, h=cv.height;
+  const mn=Math.min(...data), mx=Math.max(...data), rng=(mx-mn)||1;
+  c2.clearRect(0,0,w,h);
+  c2.beginPath();
+  data.forEach((v,i)=>{ const x=i/(data.length-1)*(w-2)+1, y=h-2-((v-mn)/rng)*(h-5); i===0?c2.moveTo(x,y):c2.lineTo(x,y); });
+  c2.strokeStyle= up? "#26a69a":"#ef5350"; c2.lineWidth=1.4; c2.stroke();
+  c2.lineTo(w-1,h); c2.lineTo(1,h); c2.closePath();
+  c2.fillStyle= up? "rgba(38,166,154,.15)":"rgba(239,83,80,.15)"; c2.fill();
+}
+function renderWatchlist(){
+  const q=($("wlSearch").value||"").toLowerCase();
+  const list=Object.values(SYMBOLS).filter(s=> s.name.toLowerCase().includes(q)||s.short.toLowerCase().includes(q)||s.desc.toLowerCase().includes(q));
+  $("watchlist").innerHTML = list.map(s=>{
+    const up=s.change>=0;
+    return `<div class="wl-row ${s.key===curKey?"active":""}" data-key="${s.key}">
+      <span class="fav ${s.fav?"on":""}" data-fav="${s.key}" title="Sevimli">${s.fav?"★":"☆"}</span>
+      <div class="sym-ico" style="background:${s.color}">${s.short.slice(0,3)}</div>
+      <div class="meta"><b>${s.name}</b><span>${s.desc}</span></div>
+      <canvas class="spark" data-spark="${s.key}" width="54" height="20"></canvas>
+      <div class="vals"><b>${fmtP2(s.livePrice, s.dec)}</b><span class="chg ${up?"up":"dn"}">${up?"▲":"▼"} ${Math.abs(s.change).toFixed(2)}%</span></div>
+    </div>`;
+  }).join("") || `<div style="padding:18px;color:var(--muted);text-align:center">Hech narsa topilmadi</div>`;
+  document.querySelectorAll("[data-spark]").forEach(cv=>{
+    const s=SYMBOLS[cv.dataset.spark]; sparkLine(cv, s.spark, s.change>=0);
+  });
+}
+function renderWatchlistVals(){ renderWatchlist(); }
+$("watchlist").addEventListener("click", e=>{
+  const fav=e.target.closest("[data-fav]");
+  if(fav){ e.stopPropagation(); const s=SYMBOLS[fav.dataset.fav]; s.fav=!s.fav; renderWatchlist(); saveProfile(); return; }
+  const row=e.target.closest(".wl-row");
+  if(row) loadSymbol(row.dataset.key);
+});
+$("wlSearch").addEventListener("input", renderWatchlist);
+$("wlToggleBtn").addEventListener("click", ()=> $("rightbar").classList.add("open"));
+$("wlCloseMobile").addEventListener("click", ()=> $("rightbar").classList.remove("open"));
+
+/* ---------- SEARCH ---------- */
+$("symbolSearch").addEventListener("input", e=>{
+  const q=e.target.value.trim().toLowerCase(), drop=$("searchDrop");
+  if(!q){ drop.classList.add("hidden"); return; }
+  const list=Object.values(SYMBOLS).filter(s=> s.name.toLowerCase().includes(q)||s.short.toLowerCase().includes(q)||s.desc.toLowerCase().includes(q));
+  drop.innerHTML = (list.map(s=>`<div class="row" data-key="${s.key}">
+      <div class="sym-ico" style="background:${s.color}">${s.short.slice(0,3)}</div>
+      <div><div class="nm">${s.name}</div><div class="ds">${s.desc} · ${s.type}</div></div>
+      <div class="pr"><b>${fmtP2(s.livePrice,s.dec)}</b><span class="${s.change>=0?"up":"dn"}">${s.change>=0?"+":""}${s.change.toFixed(2)}%</span></div>
+    </div>`).join("") || `<div class="row">Topilmadi</div>`);
+  drop.classList.remove("hidden");
+});
+$("searchDrop").addEventListener("click", e=>{
+  const row=e.target.closest(".row[data-key]"); if(!row) return;
+  loadSymbol(row.dataset.key);
+  $("symbolSearch").value=""; $("searchDrop").classList.add("hidden"); $("symbolSearch").blur();
+});
+$("symbolSearch").addEventListener("keydown", e=>{
+  if(e.key==="Enter"){ const first=$("searchDrop").querySelector(".row[data-key]"); if(first){ loadSymbol(first.dataset.key); e.target.value=""; $("searchDrop").classList.add("hidden"); } }
+});
+
+/* ---------- SCREENER ---------- */
+$("screenerBtn").addEventListener("click", ()=>{
+  const p=$("screenerPanel"), open=p.classList.toggle("open");
+  $("screenerBtn").classList.toggle("active", open);
+  if(open) renderScreener();
+});
+$("scClose").addEventListener("click", ()=>{ $("screenerPanel").classList.remove("open"); $("screenerBtn").classList.remove("active"); });
+function renderScreener(){
+  $("scBody").innerHTML = Object.values(SYMBOLS).map(s=>{
+    const rsi = Math.round(50 + s.change*7 + Math.sin(s.livePrice)*8);
+    const r = Math.max(18, Math.min(88, rsi));
+    let sig, col;
+    if(s.change>2.2){ sig="Kuchli sotib olish"; col="#089981"; }
+    else if(s.change>0.4){ sig="Sotib olish"; col="#26a69a"; }
+    else if(s.change<-2.2){ sig="Kuchli sotish"; col="#f23645"; }
+    else if(s.change<-0.4){ sig="Sotish"; col="#ef5350"; }
+    else { sig="Neytral"; col="#787b86"; }
+    const trend = s.change>1? "Ko'tarilish ↗" : s.change<-1? "Pasayish ↘":"Yassi →";
+    return `<tr class="rowline" data-key="${s.key}">
+      <td><b>${s.name}</b> <span style="color:var(--muted)">${s.type}</span></td>
+      <td>${fmtP2(s.livePrice,s.dec)}</td>
+      <td class="${s.change>=0?"up":"dn"}" style="font-weight:700">${s.change>=0?"+":""}${s.change.toFixed(2)}%</td>
+      <td><span class="rating" style="background:${col}">${sig}</span></td>
+      <td>${r}</td><td style="color:var(--muted2)">${trend}</td></tr>`;
+  }).join("");
+}
+$("scBody").addEventListener("click", e=>{
+  const tr=e.target.closest("tr[data-key]"); if(tr) loadSymbol(tr.dataset.key);
+});
+
+/* ---------- RIGHT TABS / IDEAS ---------- */
+document.querySelectorAll("#rightTabs button").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    document.querySelectorAll("#rightTabs button").forEach(x=>x.classList.toggle("active",x===b));
+    const ideas=b.dataset.tab==="ideas";
+    $("watchPane").classList.toggle("hidden", ideas);
+    $("ideasPane").classList.toggle("hidden", !ideas);
+    if(ideas) $("ideasPane").style.display="flex"; else $("ideasPane").style.display="";
+    if(!ideas) $("watchPane").style.display="flex";
+  });
+});
+const SEED_IDEAS=[
+  {user:"Jasur T.", color:"#2962ff", time:"2 soat oldin", sym:"BTC/USDT", title:"BTC: qo'llab-quvvatlashdan sakrash kutilmoqda", body:"BTC 66,500 darajasidagi kuchli qo'llab-quvvatlashni ushlab turibdi. RSI ko'tarilish divergensiyasida — kichik long pozitsiya uchun qulay nuqta.", likes:128, liked:false},
+  {user:"Madina R.", color:"#c2185b", time:"5 soat oldin", sym:"XAU/USD", title:"Oltin: 2380 atrofida konsolidatsiya", body:"Oltin-­kumush nisbati tarixiy pastlikda. 2400 darajasidan yuqorida yopilish bo'lsa, keyingi maqsad 2455 bo'ladi. Xavf: dollar indeksi o'sishi.", likes:86, liked:false},
+  {user:"Sardor K.", color:"#089981", time:"1 kun oldin", sym:"NVDA", title:"NVDA: AI talabi hali ham kuchli", body:"Datacenter daromadlari kutilganidan yuqori. Texnik jihatdan MA50 dan yuqorida — trend davom etishi mumkin, ammo haddan tashqari sotib olinishga e'tibor.", likes:214, liked:false},
+];
+let userIdeas = []; // joriy foydalanuvchining nashr etgan g'oyalari (profil bilan saqlanadi)
+let ideas = JSON.parse(JSON.stringify(SEED_IDEAS));
+function renderIdeas(){
+  $("ideasList").innerHTML = ideas.map((d,i)=>`
+    <div class="idea">
+      <div class="ih"><div class="av" style="background:${d.color}">${d.user.split(" ").map(w=>w[0]).join("")}</div>
+      <div><b>${d.user}</b><span>${d.time} · ${d.sym}</span></div></div>
+      <h5>${d.title}</h5><p>${d.body}</p>
+      <div class="if">
+        <button data-like="${i}" class="${d.liked?"liked":""}">♥ ${d.likes}</button>
+        <button data-view="${d.sym}">📈 Grafikda ko'rish</button>
+        <span style="margin-left:auto" class="badge">${d.sym}</span>
+      </div>
+    </div>`).join("");
+}
+$("ideasList").addEventListener("click", e=>{
+  const like=e.target.closest("[data-like]");
+  if(like){ const d=ideas[+like.dataset.like]; d.liked=!d.liked; d.likes+= d.liked?1:-1; renderIdeas(); return; }
+  const view=e.target.closest("[data-view]");
+  if(view){
+    const key=Object.keys(SYMBOLS).find(k=>SYMBOLS[k].name===view.dataset.view);
+    if(key) loadSymbol(key);
+  }
+});
+
+/* ---------- PUBLISH IDEA ---------- */
+$("publishBtn").addEventListener("click", ()=> $("ideaModal").classList.remove("hidden"));
+$("ideaCreate").addEventListener("click", ()=>{
+  const t=$("ideaTitle").value.trim(), b=$("ideaBody").value.trim();
+  if(!t){ toast("Sarlavhani kiriting","G'oyangizga qisqa sarlavha yozing.",true); return; }
+  const obj={user:currentUser?currentUser.name:"Siz", color:"#7b2ff7", time:"hozir", sym:SYMBOLS[curKey].name, title:t, body:b||"—", likes:1, liked:true};
+  ideas.unshift(obj);
+  userIdeas.unshift(obj);
+  saveProfile();
+  renderIdeas(); closeModal("ideaModal");
+  $("ideaTitle").value=""; $("ideaBody").value="";
+  document.querySelector('[data-tab="ideas"]').click();
+  toast("G'oya nashr etildi!","'G'oyalar' bo'limida ko'rishingiz mumkin.");
+});
+
+/* ---------- ALERT ---------- */
+function openAlert(){
+  $("alertDesc").textContent = SYMBOLS[curKey].name+" uchun narx alerti. Hozirgi narx: "+fmtP(SYMBOLS[curKey].livePrice);
+  $("alertPrice").value = Math.round(SYMBOLS[curKey].livePrice*100)/100;
+  $("alertModal").classList.remove("hidden");
+}
+$("alertBtnTop").addEventListener("click", openAlert);
+$("alertCreate").addEventListener("click", ()=>{
+  const price=parseFloat($("alertPrice").value);
+  if(!price || price<=0){ toast("Narxni kiriting","Yaroqli narx kiriting.",true); return; }
+  alerts.push({key:curKey, cond:$("alertCond").value, price});
+  saveProfile();
+  closeModal("alertModal");
+  toast("Alert o'rnatildi 🔔", SYMBOLS[curKey].name+" "+fmtP(price)+" — grafik jonli bo'lganda tekshiriladi.");
+});
+
+/* ---------- LIVE / REPLAY ---------- */
+$("liveBtn").addEventListener("click", ()=>{
+  if(replayPos!==null){ toast("Avval qayta ijroni yoping","Qayta ijro rejimida jonli pauzada.",true); return; }
+  live=!live;
+  $("liveLbl").textContent = live? "Jonli":"Pauza";
+  $("liveBtn").querySelector(".live-dot").style.background = live? "var(--green)":"var(--orange)";
+  $("tfBadge").textContent = curTF+" · "+(SYMBOLS[curKey].real?"real":"demo")+(live?" · jonli":" · pauza");
+  toast(live?"Jonli yangilanish yoqildi":"Pauza", live?"Grafik real vaqtda yangilanmoqda.":"Grafik muzlatildi.");
+});
+function startReplay(){
+  if(replayPos!==null) return;
+  replayPos = Math.min(140, candles.length);
+  viewOffset = 0;
+  $("rpRange").max = candles.length;
+  $("rpRange").value = replayPos;
+  $("replayBar").classList.remove("hidden");
+  document.querySelectorAll(".tf-btn").forEach(b=>b.disabled=true);
+  replayPlaying=true; updateRpIcon();
+  clearInterval(replayTimer);
+  replayTimer=setInterval(()=>{
+    if(!replayPlaying) return;
+    if(replayPos>=candles.length){ replayPlaying=false; updateRpIcon(); toast("Qayta ijro tugadi","Oxirgi shamda turibsiz. 'Chiqish' ni bosing."); return; }
+    replayPos++; $("rpRange").value=replayPos; updateLegend(-1); draw();
+  }, +$("rpSpeed").value);
+  draw(); updateLegend(-1);
+  toast("Qayta ijro rejimi","O'tmishdagi harakatni bosqichma-bosqich ko'ring.");
+}
+function stopReplay(notify=true){
+  if(replayPos===null) return;
+  replayPos=null; replayPlaying=false;
+  clearInterval(replayTimer);
+  $("replayBar").classList.add("hidden");
+  document.querySelectorAll(".tf-btn").forEach(b=>b.disabled=false);
+  indData=computeIndicators(candles); buildDisplay();
+  draw(); updateLegend(-1);
+  if(notify) toast("Qayta ijro yopildi","Jonli grafik tiklandi.");
+}
+function updateRpIcon(){
+  $("rpPlayIco").innerHTML = replayPlaying? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+}
+$("replayBtn").addEventListener("click", ()=> replayPos===null? startReplay() : stopReplay());
+$("rpPlay").addEventListener("click", ()=>{ replayPlaying=!replayPlaying; if(replayPlaying&&replayPos>=candles.length) replayPos=140; updateRpIcon(); });
+$("rpExit").addEventListener("click", ()=>stopReplay(true));
+$("rpRange").addEventListener("input", e=>{ replayPos=+e.target.value; viewOffset=0; draw(); updateLegend(-1); });
+$("rpSpeed").addEventListener("change", ()=>{ if(replayPos!==null) startReplay/*restart timer*/; clearInterval(replayTimer); replayTimer=setInterval(()=>{ if(!replayPlaying) return; if(replayPos>=candles.length){replayPlaying=false;updateRpIcon();return;} replayPos++; $("rpRange").value=replayPos; draw(); updateLegend(-1); }, +$("rpSpeed").value); });
+
+/* ---------- MISC BUTTONS ---------- */
+$("resetViewBtn").addEventListener("click", resetView);
+$("zoomInBtn").addEventListener("click", ()=>{ visibleCount=Math.max(15,Math.round(visibleCount*0.8)); draw(); });
+$("zoomOutBtn").addEventListener("click", ()=>{ visibleCount=Math.min(260,Math.round(visibleCount*1.25)); draw(); });
+$("shotBtn").addEventListener("click", ()=>{
+  draw();
+  canvas.toBlob(blob=>{
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="TradeFree-"+curKey+"-"+curTF+".png";
+    a.click(); URL.revokeObjectURL(a.href);
+    toast("Rasm yuklab olindi","Grafik PNG sifatida saqlandi.");
+  });
+});
+document.querySelectorAll(".modal-bg").forEach(m=>m.addEventListener("click", e=>{ if(e.target===m) m.classList.add("hidden"); }));
+
+/* clock + sentiment filler */
+setInterval(()=>{
+  const d=new Date(), p=n=>String(n).padStart(2,"0");
+  $("clock").textContent = p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())+" · mahalliy vaqt";
+},1000);
+(function sentiment(){
+  let fg=69;
+  setInterval(()=>{
+    fg=Math.max(12,Math.min(92,fg+Math.round((Math.random()-0.5)*4)));
+    $("fgNeedle").style.left = (fg-3)+"%";
+    const lbl = fg>=75?"Juda ochko'zlik":fg>=55?"Ochko'zlik":fg>=45?"Neytral":fg>=25?"Qo'rquv":"Juda qo'rquv";
+    const col = fg>=55?"var(--green)":fg>=45?"var(--yellow)":"var(--red)";
+    $("fgVal").textContent = lbl+" · "+fg; $("fgVal").style.color=col;
+    $("btcDom").textContent=(54.2+(Math.random()-0.5)*0.3).toFixed(1)+"%";
+    $("onlineCnt").textContent=(12483+Math.round((Math.random()-0.5)*300)).toLocaleString("en-US");
+  },5000);
+})();
+
+/* ============================================================
+   HISOBLAR + PROFIL SAQLASH (localStorage)
+   Har foydalanuvchining: simvoli, timeframe, grafik turi,
+   indikatorlari, sozlamalari, sevimlilari, chizmalari,
+   alertlari va g'oyalari saqlanadi va qayta kirishda tiklanadi.
+   Mehmon ham shu qurilmada avtomatik saqlanadi.
+============================================================ */
+/* MUHIM: kalitlar (tf_users, tf_session, tf_guest_profile, tf_announcements)
+   sayt yangilanganda O'ZGARTIRILMAYDI — shu sabab foydalanuvchilar ma'lumotlari saqlanib qoladi.
+   Buzilgan yozuv bo'lsa — o'chirishdan oldin tf_corrupt_* ga zaxiralanadi. */
+function lsGet(k){
+  try{ const v=localStorage.getItem(k); return v? JSON.parse(v):null; }
+  catch(e){
+    try{ const raw=localStorage.getItem(k); if(raw) localStorage.setItem("tf_corrupt_"+k+"_"+Date.now(), raw); }catch(_){}
+    return null;
+  }
+}
+function lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function escapeHtml(s){ return String(s||"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+let users = lsGet("tf_users") || {};
+let currentUser = null;
+(function restoreSession(){
+  const sess = lsGet("tf_session");
+  if(sess && sess.email && users[sess.email]) currentUser = users[sess.email];
+})();
+function persistUsers(){ lsSet("tf_users", users); }
+
+/* ---------- CLOUD SINXRORIZATSIYA (server.js bo'lsa — avtomatik) ----------
+   Frontend alohida joyda (masalan Netlify) tursa, window.TRADEFREE_API_BASE ga
+   server manzilini yozing:  https://sizning-server.man                             */
+const API_BASE = window.TRADEFREE_API_BASE || "";
+let cloudMode = false;
+let authToken = lsGet("tf_token");
+if(typeof authToken !== "string") authToken = null;
+function setToken(t){ authToken = t || null; if(t) lsSet("tf_token", t); else lsDel("tf_token"); }
+async function apiFetch(path, opts){
+  opts = opts || {};
+  const ctrl = new AbortController();
+  const to = setTimeout(()=>ctrl.abort(), opts.timeout || 5000);
+  try{
+    const headers = Object.assign({"Content-Type":"application/json"}, opts.headers || {});
+    if(authToken) headers["Authorization"] = "Bearer " + authToken;
+    const r = await fetch(API_BASE + path, {
+      method: opts.method || "GET",
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: ctrl.signal,
+      keepalive: !!opts.keepalive
+    });
+    let data = null;
+    try{ data = await r.json(); }catch(e){}
+    if(!r.ok){
+      const err = new Error((data && data.error) || ("HTTP " + r.status));
+      err.status = r.status;
+      err.data = data;
+      err.code = data && data.code;
+      throw err;
+    }
+    return data;
+  } finally { clearTimeout(to); }
+}
+async function tryCloudInit(){
+  try{
+    const h = await apiFetch("/api/health", {timeout:3000});
+    if(!h || !h.ok) return false;
+    cloudMode = true;
+    if(authToken){
+      try{
+        const me = await apiFetch("/api/profile");
+        if(me && me.user){
+          currentUser = {name:me.user.name, email:me.user.email, role:me.user.role, profile:me.user.profile};
+          return true;
+        }
+      }catch(e){
+        if(e.status===401){ setToken(null); lsDel("tf_session"); }
+      }
+    }
+    return true;
+  }catch(e){
+    cloudMode = false;
+    return false;
+  }
+}
+function updateSyncBadge(){
+  const b = $("syncBadge");
+  if(!b) return;
+  if(cloudMode){
+    b.textContent = "☁️ Sinxronizatsiya: ON (barcha qurilmalar)";
+    b.style.color = "#26a69a"; b.style.borderColor = "#1d5c52";
+    b.title = "Hisobingiz serverda saqlanadi — istalgan qurilmadan kirsangiz chizmalaringiz tiklanadi.";
+  } else {
+    b.textContent = "💻 Lokal rejim (faqat shu brauzer)";
+    b.style.color = "var(--yellow)"; b.style.borderColor = "#5a4a1f";
+    b.title = "Server (server.js) topilmadi. Ma'lumotlar shu brauzerda saqlanadi. Server bilan ochsangiz — sinxronizatsiya yoqiladi.";
+  }
+}
+function finishCloudLogin(res, isNew, msg){
+  setToken(res.token);
+  currentUser = {name:res.user.name, email:res.user.email, role:res.user.role, profile:res.user.profile};
+  lsSet("tf_session", {email:res.user.email, ts:Date.now()});
+  renderAuthUI();
+  updateBellBadge();
+  closeModal("authModal");
+  $("userDrop").classList.add("hidden");
+  if(!isNew) applyProfile(res.user.profile);
+  loadCloudAnnouncements();
+  toast(msg || ("Xush kelibsiz, " + res.user.name + "! 👋"), "Profilingiz cloud bilan sinxronlashtirildi.");
+}
+
+function defaultProfile(){
+  return {
+    v:1, symbol:"BTCUSDT", tf:"1H", chartType:"candles",
+    indicators:{vol:true, ma20:true, ma50:false, ema20:true, bb:false, vwap:false, rsi:true, macd:false},
+    settings:{grid:true, lastPrice:true},
+    favorites:["BTCUSDT","ETHUSDT","XAUUSD","AAPL"],
+    drawingsBySymbol:{}, alerts:[], ideas:[]
+  };
+}
+function collectProfile(){
+  return {
+    v:1, symbol:curKey, tf:curTF, chartType:chartType,
+    indicators:Object.assign({}, IND),
+    settings:{grid:SET.grid, lastPrice:SET.lastPrice},
+    favorites:Object.values(SYMBOLS).filter(s=>s.fav).map(s=>s.key),
+    drawingsBySymbol:JSON.parse(JSON.stringify(drawingsBySymbol||{})),
+    alerts:alerts.slice(),
+    ideas:JSON.parse(JSON.stringify(userIdeas||[]))
+  };
+}
+function saveProfileNow(){
+  try{
+    const p = collectProfile();
+    if(currentUser){ currentUser.profile = p; persistUsers(); }
+    else lsSet("tf_guest_profile", p);
+    if(cloudMode && currentUser && authToken){
+      apiFetch("/api/profile", {method:"PUT", body:{profile:p}, keepalive:true, timeout:8000}).catch(()=>{});
+    }
+  }catch(e){}
+}
+let saveTimer=null;
+function saveProfile(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveProfileNow, 350);
+}
+function loadGuestProfile(){
+  const p = lsGet("tf_guest_profile");
+  return (p && (p.symbol || p.indicators)) ? p : null;
+}
+function syncSettingsUI(){
+  document.querySelectorAll("[data-ind]").forEach(cb=>{ cb.checked = !!IND[cb.dataset.ind]; });
+  const g=$("setGrid"), lp=$("setLastPrice"), sv=$("setVol");
+  if(g) g.checked=SET.grid;
+  if(lp) lp.checked=SET.lastPrice;
+  if(sv) sv.checked=IND.vol;
+}
+async function applyProfile(p){
+  if(!p) p = defaultProfile();
+  Object.assign(IND, p.indicators||{});
+  if(p.settings){
+    SET.grid = p.settings.grid!==false;
+    SET.lastPrice = p.settings.lastPrice!==false;
+  }
+  syncSettingsUI();
+  chartType = ["candles","line","area","ha"].includes(p.chartType) ? p.chartType : "candles";
+  document.querySelectorAll(".type-btn").forEach(x=>x.classList.toggle("active", x.dataset.type===chartType));
+  if(Array.isArray(p.favorites)) Object.values(SYMBOLS).forEach(s=>{ s.fav = p.favorites.includes(s.key); });
+  drawingsBySymbol = p.drawingsBySymbol ? JSON.parse(JSON.stringify(p.drawingsBySymbol)) : {};
+  alerts = Array.isArray(p.alerts) ? p.alerts.filter(a=>a && SYMBOLS[a.key]).map(a=>({key:a.key, cond:a.cond==="below"?"below":"above", price:+a.price})) : [];
+  userIdeas = Array.isArray(p.ideas) ? JSON.parse(JSON.stringify(p.ideas)) : [];
+  ideas = JSON.parse(JSON.stringify([...userIdeas, ...SEED_IDEAS]));
+  renderIdeas();
+  selDrawing = null;
+  const sym = SYMBOLS[p.symbol] ? p.symbol : "BTCUSDT";
+  const tf = TF_MAP[p.tf] ? p.tf : "1H";
+  await loadSymbol(sym, tf);
+  saveProfileNow();
+}
+
+/* ---------- parol hash (demo: SHA-256 + fallback) ---------- */
+async function hashPass(pw, salt){
+  const data = salt + "::" + pw;
+  try{
+    if(window.crypto && crypto.subtle){
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
+      return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+    }
+  }catch(e){}
+  let h1=0xdeadbeef, h2=0x41c6ce57;
+  for(let i=0;i<data.length;i++){ const ch=data.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); }
+  return "fb"+(h1>>>0).toString(16)+(h2>>>0).toString(16);
+}
+
+/* ---------- AUTH UI ---------- */
+let authMode = "login";
+function renderAuthUI(){
+  const area = $("authArea");
+  if(!area) return;
+  if(currentUser){
+    const initials = currentUser.name.trim().split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase() || "U";
+    area.innerHTML = '<div class="avatar" id="userAvatar"></div>';
+    const av = $("userAvatar");
+    av.textContent = initials;
+    av.title = currentUser.name + " — profil";
+    av.addEventListener("click", e=>{
+      e.stopPropagation();
+      $("uName").textContent = currentUser.name;
+      $("uEmail").textContent = currentUser.email;
+      $("userDrop").classList.toggle("hidden");
+    });
+  } else {
+    area.innerHTML =
+      '<button class="tb-btn" id="authBtn" title="Kirish / Ro\'yxatdan o\'tish">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>' +
+      '<span class="lbl">Kirish</span></button>';
+    $("authBtn").addEventListener("click", ()=>openAuth("login"));
+  }
+  const ua = $("uAdmin");
+  if(ua) ua.classList.toggle("hidden", !(currentUser && isAdmin(currentUser)));
+}
+function setAuthMode(m){
+  authMode = m;
+  const reg = m==="register";
+  $("authTabLogin").classList.toggle("active", !reg);
+  $("authTabRegister").classList.toggle("active", reg);
+  $("nameWrap").classList.toggle("hidden", !reg);
+  $("confirmWrap").classList.toggle("hidden", !reg);
+  $("authTitle").textContent = reg ? "Hisob yaratish" : "Xush kelibsiz!";
+  $("authDesc").textContent = reg
+    ? "Ro'yxatdan o'ting — grafik sozlamalaringiz shu hisobda saqlanadi va qayta kirganda tiklanadi."
+    : "Hisobingizga kiring — grafik, indikator va chizmalaringiz siz kutgan holatda tiklanadi.";
+  $("authSubmit").textContent = reg ? "Ro'yxatdan o'tish" : "Kirish";
+  $("authSwitch").textContent = reg ? "Hisobingiz bormi? Kirish" : "Hisobingiz yo'qmi? Ro'yxatdan o'ting";
+  $("authErr").classList.add("hidden");
+}
+function openAuth(m){
+  setAuthMode(m||"login");
+  $("authModal").classList.remove("hidden");
+  setTimeout(()=>{ try{ $(authMode==="register"?"authName":"authEmail").focus(); }catch(e){} },60);
+}
+function authError(msg){
+  const e = $("authErr");
+  e.textContent = msg;
+  e.classList.remove("hidden");
+}
+function loginUser(user, isNew){
+  currentUser = user;
+  lsSet("tf_session", {email:user.email, ts:Date.now()});
+  renderAuthUI();
+  updateBellBadge();
+  closeModal("authModal");
+  $("userDrop").classList.add("hidden");
+  if(isNew){
+    toast("Xush kelibsiz, "+user.name+"! 🎉","Hisob yaratildi. Grafik sozlamalaringiz endi shu hisobda saqlanadi.");
+  } else {
+    applyProfile(user.profile);
+    toast("Xush kelibsiz, "+user.name+"! 👋","Saqlangan grafik va indikatorlaringiz tiklandi.");
+  }
+}
+async function handleAuthSubmit(){
+  const email = $("authEmail").value.trim().toLowerCase();
+  const pass = $("authPass").value;
+  if(authMode==="register"){
+    const name = $("authName").value.trim();
+    const pass2 = $("authPass2").value;
+    if(name.length<2) return authError("Ismingizni kiriting (kamida 2 harf).");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return authError("Emailni to'g'ri kiriting. Masalan: siz@mail.uz");
+    if(pass.length<6) return authError("Parol kamida 6 belgidan iborat bo'lsin.");
+    if(pass!==pass2) return authError("Parollar mos kelmadi.");
+    if(cloudMode){
+      try{
+        const res = await apiFetch("/api/register", {method:"POST", body:{name:name, email:email, password:pass, profile:collectProfile()}});
+        finishCloudLogin(res, true, "Xush kelibsiz, "+name+"! 🎉 Hisobingiz serverda yaratildi — istalgan qurilmadan kira olasiz.");
+        return;
+      }catch(e){
+        if(e.status>=400 && e.status<500) return authError(e.message || "Ro'yxatdan o'tib bo'lmadi");
+        toast("Serverga ulanmadi","Lokal rejimda hisob yaratiladi (faqat shu brauzer).",true);
+      }
+    }
+    if(users[email]) return authError("Bu email bilan hisob allaqachon bor. Kirish tugmasini bosing.");
+    const hash = await hashPass(pass, email);
+    const user = {name:name, email:email, passHash:hash, createdAt:Date.now(), profile:collectProfile()};
+    users[email] = user;
+    persistUsers();
+    loginUser(user, true);
+  } else {
+    if(!email || !pass) return authError("Email va parolni kiriting.");
+    if(cloudMode){
+      try{
+        const res = await apiFetch("/api/login", {method:"POST", body:{email:email, password:pass}});
+        finishCloudLogin(res, false);
+        return;
+      }catch(e){
+        if(e.status>=400 && e.status<500){
+          // Lokal hisob cloudga ko'chirish: parol lokal hash bilan mos bo'lsa — avtomatik migratsiya
+          if(e.code==="NO_USER" && users[email]){
+            const lh = await hashPass(pass, email);
+            if(lh===users[email].passHash){
+              try{
+                const res2 = await apiFetch("/api/register", {method:"POST", body:{name:users[email].name, email:email, password:pass, profile:users[email].profile || collectProfile()}});
+                finishCloudLogin(res2, false, "Hisobingiz serverga ko'chirildi ☁️");
+                return;
+              }catch(e2){}
+            }
+          }
+          return authError(e.message || "Login/parol noto'g'ri");
+        }
+        toast("Serverga ulanmadi","Lokal rejimda tekshiriladi (shu brauzer).",true);
+      }
+    }
+    // Birinchi marta admin kirganda — admin hisob avtomatik yaratiladi
+    if(email===ADMIN_EMAIL && !users[email] && pass===ADMIN_DEFAULT_PASS){
+      const h = await hashPass(pass, email);
+      users[email] = {name:"Administrator", email:email, passHash:h, createdAt:Date.now(), profile:collectProfile(), role:"admin"};
+      persistUsers();
+    }
+    const user = users[email];
+    if(!user) return authError("Bunday hisob topilmadi. Avval ro'yxatdan o'ting.");
+    const hash = await hashPass(pass, email);
+    if(hash!==user.passHash) return authError("Parol noto'g'ri. Qayta urining.");
+    loginUser(user, false);
+  }
+}
+$("authTabLogin").addEventListener("click", ()=>setAuthMode("login"));
+$("authTabRegister").addEventListener("click", ()=>setAuthMode("register"));
+$("authSwitch").addEventListener("click", ()=>setAuthMode(authMode==="login"?"register":"login"));
+$("authSubmit").addEventListener("click", handleAuthSubmit);
+$("authModal").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); handleAuthSubmit(); } });
+$("uLogout").addEventListener("click", ()=>{
+  saveProfileNow();
+  currentUser = null;
+  lsDel("tf_session");
+  setToken(null);
+  renderAuthUI();
+  updateBellBadge();
+  $("userDrop").classList.add("hidden");
+  const gp = loadGuestProfile();
+  applyProfile(gp || defaultProfile());
+  toast("Siz chiqdingiz", gp ? "Mehmon sozlamalaringiz tiklandi." : "Standart ko'rinish tiklandi.");
+});
+$("uReset").addEventListener("click", ()=>{
+  $("userDrop").classList.add("hidden");
+  applyProfile(defaultProfile());
+  toast("Sozlamalar tiklandi","Grafik standart holatga qaytarildi va saqlandi.");
+});
+window.addEventListener("beforeunload", ()=>saveProfileNow());
+
+/* ============================================================
+   ADMIN + BILDIRISHNOMALAR
+   Admin: admin@tradefree.uz / admin123 (birinchi kirishda yaratiladi —
+   keyin shu yerdagi ADMIN_DEFAULT_PASS ni o'zgartiring!)
+============================================================ */
+const ADMIN_EMAIL = "admin@tradefree.uz";
+const ADMIN_DEFAULT_PASS = "admin123";
+function isAdmin(u){ return !!u && (u.role==="admin" || u.email===ADMIN_EMAIL); }
+
+let announcements = (function(){
+  const s = lsGet("tf_announcements");
+  if(s===null){
+    const seed = [{id:"seed1", title:"TradeFree ga xush kelibsiz!", body:"Hisob yarating — grafik, indikator va chizmalaringiz saqlanib, qayta kirganda tiklanadi.", type:"info", target:null, createdAt:Date.now(), author:"Administrator"}];
+    lsSet("tf_announcements", seed);
+    return seed;
+  }
+  return Array.isArray(s) ? s : [];
+})();
+let seenAnn = lsGet("tf_seen_ann") || {};
+function persistAnnouncements(){ lsSet("tf_announcements", announcements); }
+async function loadCloudAnnouncements(){
+  if(!cloudMode) return;
+  try{
+    const r = await apiFetch("/api/announcements");
+    if(r && Array.isArray(r.announcements)){
+      announcements = r.announcements;
+      persistAnnouncements();
+      updateBellBadge();
+    }
+  }catch(e){}
+}
+let adminRows = null;
+async function refreshAdminRows(){
+  if(!cloudMode){ adminRows = null; return; }
+  try{
+    const r = await apiFetch("/api/admin/users");
+    if(r && Array.isArray(r.users)) adminRows = r.users;
+  }catch(e){}
+}
+function myAnnKey(){ return currentUser ? currentUser.email : "guest"; }
+function visibleAnnouncements(){
+  const k = myAnnKey();
+  return announcements.filter(a=>!a.target || a.target===k).slice().sort((a,b)=>b.createdAt-a.createdAt);
+}
+function unreadCount(){
+  const seen = seenAnn[myAnnKey()] || [];
+  return visibleAnnouncements().filter(a=>!seen.includes(a.id)).length;
+}
+function updateBellBadge(){
+  const b = $("bellBadge");
+  if(!b) return;
+  const n = unreadCount();
+  b.textContent = n;
+  b.classList.toggle("hidden", n===0);
+}
+function markAllAnnSeen(){
+  const k = myAnnKey();
+  const seen = new Set(seenAnn[k]||[]);
+  visibleAnnouncements().forEach(a=>seen.add(a.id));
+  seenAnn[k] = [...seen];
+  lsSet("tf_seen_ann", seenAnn);
+  updateBellBadge();
+}
+function annTypeLabel(t){ return t==="warning" ? "⚠️ Muhim" : t==="promo" ? "🎉 Yangilik" : "ℹ️ Ma'lumot"; }
+function annDate(ts){ try{ return new Date(ts).toLocaleString("uz-UZ"); }catch(e){ return ""; } }
+function annItemHtml(a, adminMode){
+  return '<div class="ann-item"><b>'+escapeHtml(a.title)+'</b> <span class="ann-type">'+annTypeLabel(a.type)+'</span>' +
+    '<p>'+escapeHtml(a.body)+'</p>' +
+    '<div class="ann-meta">'+annDate(a.createdAt)+' · '+(a.target ? "shaxsiy: "+escapeHtml(a.target) : "hammaga") +
+    (adminMode ? ' · <button class="adm-rowbtn danger" data-ann-del="'+a.id+'">O\'chirish</button>' : "") + '</div></div>';
+}
+function renderBellList(){
+  const list = visibleAnnouncements();
+  $("bellList").innerHTML = list.length ? list.map(a=>annItemHtml(a,false)).join("")
+    : '<p style="color:var(--muted);padding:10px;text-align:center">Bildirishnomalar yo\'q</p>';
+}
+$("bellBtn").addEventListener("click", e=>{
+  e.stopPropagation();
+  renderBellList();
+  $("bellDrop").classList.toggle("hidden");
+  markAllAnnSeen();
+});
+async function openAdminPanel(){
+  if(!isAdmin(currentUser)){
+    toast("Admin panel faqat administrator uchun", "Admin sifatida kiring: "+ADMIN_EMAIL, true);
+    return;
+  }
+  $("adminPanel").classList.remove("hidden");
+  if(cloudMode) await refreshAdminRows();
+  renderAdmin();
+}
+function renderAdmin(){
+  if(!isAdmin(currentUser)) return;
+  const userList = (cloudMode && adminRows ? adminRows.slice() : Object.values(users)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  let drawCount = 0;
+  userList.forEach(u=>{
+    if(typeof u.drawingsCount==="number") drawCount += u.drawingsCount;
+    else {
+      const d = (u.profile && u.profile.drawingsBySymbol) || {};
+      drawCount += Object.values(d).reduce((acc,arr)=>acc+(Array.isArray(arr)?arr.length:0), 0);
+    }
+  });
+  let storageKb = 0;
+  try{
+    ["tf_users","tf_announcements","tf_guest_profile","tf_seen_ann"].forEach(k=>{
+      const v = localStorage.getItem(k);
+      if(v) storageKb += v.length;
+    });
+    storageKb = Math.round(storageKb/102.4)/10;
+  }catch(e){}
+  $("admStats").innerHTML =
+    '<div class="adm-stat"><b>'+userList.length+'</b><span>Foydalanuvchilar</span></div>' +
+    '<div class="adm-stat"><b>'+announcements.length+'</b><span>Bildirishnomalar</span></div>' +
+    '<div class="adm-stat"><b>'+drawCount+'</b><span>Jami chizmalar</span></div>' +
+    '<div class="adm-stat"><b>'+storageKb+' KB</b><span>Saqlangan ma\'lumot</span></div>';
+  $("admUsers").innerHTML = userList.map(u=>{
+    const p = u.profile || {};
+    const dc = (typeof u.drawingsCount==="number") ? u.drawingsCount : Object.values(p.drawingsBySymbol||{}).reduce((a,arr)=>a+(Array.isArray(arr)?arr.length:0),0);
+    const prof = p.symbol ? (p.symbol+" / "+(p.tf||"—")) : "—";
+    const admBadge = isAdmin(u) ? ' <span class="badge" style="color:#f5c542;border-color:#5a4a1f">ADMIN</span>' : "";
+    const actions = isAdmin(u)
+      ? '<span style="color:var(--muted)">—</span>'
+      : '<button class="adm-rowbtn" data-pw="'+escapeHtml(u.email)+'">Parolni tiklash</button><button class="adm-rowbtn danger" data-del="'+escapeHtml(u.email)+'">O\'chirish</button>';
+    return "<tr><td><b style='color:#fff'>"+escapeHtml(u.name)+"</b>"+admBadge+"</td><td>"+escapeHtml(u.email)+"</td><td>"+annDate(u.createdAt)+"</td><td>"+prof+"</td><td>"+dc+"</td><td>"+actions+"</td></tr>";
+  }).join("") || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">Foydalanuvchilar yo\'q</td></tr>';
+  $("admAnnList").innerHTML = announcements.length
+    ? announcements.slice().sort((a,b)=>b.createdAt-a.createdAt).map(a=>annItemHtml(a,true)).join("")
+    : '<p style="color:var(--muted);font-size:12px">Hali bildirishnomalar yuborilmagan</p>';
+}
+$("admClose").addEventListener("click", ()=>$("adminPanel").classList.add("hidden"));
+$("uAdmin").addEventListener("click", ()=>{ $("userDrop").classList.add("hidden"); openAdminPanel(); });
+$("admAnnTarget").addEventListener("change", e=>{
+  $("admAnnEmailWrap").classList.toggle("hidden", e.target.value!=="specific");
+});
+$("admSend").addEventListener("click", async ()=>{
+  if(!isAdmin(currentUser)) return;
+  const title = $("admAnnTitle").value.trim();
+  const body = $("admAnnBody").value.trim();
+  if(!title) { toast("Sarlavhani kiriting","Bildirishnoma sarlavhasi bo'sh bo'lmasin.",true); return; }
+  if(!body) { toast("Matnni kiriting","Bildirishnoma matni bo'sh bo'lmasin.",true); return; }
+  let target = null;
+  if($("admAnnTarget").value==="specific"){
+    target = $("admAnnEmail").value.trim().toLowerCase();
+    if(!cloudMode && !users[target]) { toast("Foydalanuvchi topilmadi","Bunday email bilan hisob yo'q: "+target,true); return; }
+  }
+  if(cloudMode){
+    try{
+      const res = await apiFetch("/api/announcements", {method:"POST", body:{title:title, body:body, type:$("admAnnType").value, target:target}});
+      await loadCloudAnnouncements();
+      const k2 = myAnnKey();
+      if(res.announcement){
+        seenAnn[k2] = [...new Set([...(seenAnn[k2]||[]), res.announcement.id])];
+        lsSet("tf_seen_ann", seenAnn);
+      }
+      $("admAnnTitle").value=""; $("admAnnBody").value=""; $("admAnnEmail").value="";
+      renderAdmin();
+      updateBellBadge();
+      toast("Bildirishnoma yuborildi 🔔", target ? target+" ga shaxsiy xabar yuborildi (server)." : "Barcha foydalanuvchilar ko'radi (server).");
+      return;
+    }catch(e){
+      if(e.status>=400 && e.status<500){ toast("Yuborib bo'lmadi", e.message || "Xatolik", true); return; }
+      toast("Serverga ulanmadi","Lokal rejimda saqlanadi.",true);
+    }
+  }
+  const ann = {id:"a"+Date.now(), title:title, body:body, type:$("admAnnType").value, target:target, createdAt:Date.now(), author:currentUser.name};
+  announcements.unshift(ann);
+  persistAnnouncements();
+  // adminning o'zida xabar "ko'rilgan" deb belgilansin
+  const k = myAnnKey();
+  seenAnn[k] = [...new Set([...(seenAnn[k]||[]), ann.id])];
+  lsSet("tf_seen_ann", seenAnn);
+  $("admAnnTitle").value = ""; $("admAnnBody").value = ""; $("admAnnEmail").value = "";
+  renderAdmin();
+  updateBellBadge();
+  toast("Bildirishnoma yuborildi 🔔", target ? target+" ga shaxsiy xabar yuborildi." : "Barcha foydalanuvchilar ko'radi (qo'ng'iroqcha belgisida).");
+});
+$("admAnnList").addEventListener("click", async e=>{
+  const b = e.target.closest("[data-ann-del]");
+  if(!b) return;
+  if(cloudMode){
+    try{
+      await apiFetch("/api/announcements/"+encodeURIComponent(b.dataset.annDel), {method:"DELETE"});
+      await loadCloudAnnouncements();
+      renderAdmin();
+      toast("Bildirishnoma o'chirildi (server)","");
+      return;
+    }catch(e2){
+      if(e2.status>=400 && e2.status<500){ toast("O'chirib bo'lmadi", e2.message || "Xatolik", true); return; }
+    }
+  }
+  announcements = announcements.filter(a=>a.id!==b.dataset.annDel);
+  persistAnnouncements();
+  renderAdmin();
+  toast("Bildirishnoma o'chirildi","");
+});
+$("admUsers").addEventListener("click", async e=>{
+  const del = e.target.closest("[data-del]");
+  const pw = e.target.closest("[data-pw]");
+  if(del){
+    const email = del.dataset.del;
+    if(!confirm(email+" hisobini butunlay o'chirasizmi?")) return;
+    if(cloudMode){
+      try{
+        await apiFetch("/api/admin/users/"+encodeURIComponent(email), {method:"DELETE"});
+        await refreshAdminRows(); renderAdmin();
+        toast("Foydalanuvchi o'chirildi (server)", email);
+        return;
+      }catch(e2){ toast("O'chirib bo'lmadi", e2.message || "Xatolik", true); return; }
+    }
+    delete users[email];
+    persistUsers();
+    renderAdmin();
+    toast("Foydalanuvchi o'chirildi", email);
+    return;
+  }
+  if(pw){
+    const email = pw.dataset.pw;
+    const np = prompt(email+" uchun yangi parol (kamida 6 belgi):");
+    if(!np) return;
+    if(np.length<6){ toast("Parol juda qisqa","Kamida 6 belgi kiriting.",true); return; }
+    if(cloudMode){
+      try{
+        await apiFetch("/api/admin/users/"+encodeURIComponent(email)+"/reset-password", {method:"POST", body:{newPassword:np}});
+        toast("Parol tiklandi (server)", email+" endi yangi parol bilan kiradi.");
+        return;
+      }catch(e2){ toast("Tiklab bo'lmadi", e2.message || "Xatolik", true); return; }
+    }
+    users[email].passHash = await hashPass(np, email);
+    persistUsers();
+    toast("Parol tiklandi", email+" endi yangi parol bilan kiradi.");
+  }
+});
+$("admExport").addEventListener("click", async ()=>{
+  let data;
+  if(cloudMode){
+    try{ data = await apiFetch("/api/admin/backup"); }
+    catch(e){ toast("Export xatosi", e.message || "Serverdan olib bo'lmadi", true); return; }
+  } else {
+    data = {app:"TradeFree", v:1, exportedAt:new Date().toISOString(), users:users, announcements:announcements, guestProfile:lsGet("tf_guest_profile")};
+  }
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "tradefree-backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("Zaxira yuklab olindi","Faylni xavfsiz joyda saqlang — ko'chirishda kerak bo'ladi.");
+});
+$("admImport").addEventListener("change", async e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    if(!data || typeof data.users!=="object" || !data.users) throw new Error("format");
+    if(!confirm("Import joriy foydalanuvchilar va bildirishnomalarni ALMASHTIRADI. Davom etasizmi?")) return;
+    if(cloudMode){
+      try{
+        const r = await apiFetch("/api/admin/import", {method:"POST", body:data, timeout:15000});
+        await loadCloudAnnouncements();
+        await refreshAdminRows();
+        renderAdmin();
+        toast("Import tugadi ✅ (server)", (r.users||0)+" ta foydalanuvchi tiklandi.");
+        e.target.value = "";
+        return;
+      }catch(e2){ toast("Import xatosi", e2.message || "Serverga yuklab bo'lmadi", true); return; }
+    }
+    users = data.users;
+    persistUsers();
+    announcements = Array.isArray(data.announcements) ? data.announcements : [];
+    persistAnnouncements();
+    if(data.guestProfile) lsSet("tf_guest_profile", data.guestProfile);
+    const sess = lsGet("tf_session");
+    if(sess && users[sess.email]) currentUser = users[sess.email];
+    else { currentUser = null; lsDel("tf_session"); }
+    renderAuthUI();
+    updateBellBadge();
+    renderAdmin();
+    toast("Import tugadi ✅", Object.keys(users).length+" ta foydalanuvchi tiklandi.");
+  }catch(err){
+    toast("Import xatosi","Noto'g'ri fayl. TradeFree backup faylini tanlang.",true);
+  }
+  e.target.value = "";
+});
+
+/* ---------- INIT ---------- */
+initDrawPanel();
+renderAuthUI();
+function initFromStorage(){
+  const p = currentUser ? (currentUser.profile || null) : loadGuestProfile();
+  if(p && (p.symbol || p.indicators)) applyProfile(p);
+  else loadSymbol("BTCUSDT","1H");
+}
+(async function initApp(){
+  await tryCloudInit();
+  updateSyncBadge();
+  if(cloudMode) await loadCloudAnnouncements();
+  initFromStorage();
+  renderIdeas();
+  resize();
+  updateHead();
+  updateBellBadge();
+  setTimeout(()=>{
+    if(unreadCount()>0){
+      const a = visibleAnnouncements()[0];
+      if(a) toast("🔔 "+a.title, a.body.length>90 ? a.body.slice(0,90)+"…" : a.body);
+    }
+  }, 1800);
+  setInterval(tick, 950);
+  refreshCryptoTickers();
+  refreshYahooQuotes();
+  setInterval(refreshCryptoTickers, 15000);
+  setInterval(refreshYahooQuotes, 60000);
+  setInterval(pollCurrent, 8000);
+  setInterval(()=>{ if(cloudMode) loadCloudAnnouncements(); }, 60000);
+  setTimeout(()=>toast("TradeFree ga xush kelibsiz! 👋", cloudMode ? "Cloud sinxronizatsiya yoqilgan: hisobingiz istalgan qurilmadan kirganda chizmalaringiz tiklanadi." : "Narxlar real bozordan yuklanmoqda. Sozlamalaringiz avtomatik saqlanadi — hisob yaratsangiz, qayta kirganda tiklanadi."), 600);
+})();
+window.addEventListener("resize", resize);
+</script>
+</body>
+</html>
