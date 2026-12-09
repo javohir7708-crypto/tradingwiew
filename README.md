@@ -27,6 +27,7 @@ node server.js        # yoki: npm start
 
 - Ma'lumotlar `data.json` da saqlanadi (avtomatik yaratiladi; har qanday sayt yangilanishida **buzilmaydi** — faylni yangilashda `data.json` ni o'chirmang).
 - Pastda **"☁️ Sinxronizatsiya: ON"** yozuvi chiqsa — cloud rejim ishlayapti. Server bo'lmasa (faqat `index.html`) sayt avtomatik **lokal demo** rejimga tushadi.
+- **Narxlar proksisi:** server rejimida brauzer Binance sham/tikerlarini avval o'z serveridan (`/api/market/...`) oladi — provayder Binance domenlarini bloklagan taqdirda ham narxlar yangilanaveradi.
 - **Bepul joylashtirish:** repozitoriyani GitHub'ga yuklab, [render.com](https://render.com) da "New Web Service" → build: *(bo'sh)*, start: `node server.js`, env: `ADMIN_EMAIL`, `ADMIN_PASS`. ⚠️ Render free rejimda disk vaqtinchalik — qayta boshlanganda `data.json` tiklanishi mumkin; muntazam **Export** qilib turing, yoki pullik diskli xizmat/Supabase tanlang.
 - Telefon boshqa tarmoqdan kirishi uchun server doimo yoqilgan (bulutda) bo'lishi kerak.
 

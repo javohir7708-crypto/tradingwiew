@@ -139,6 +139,31 @@ function loginLimited(ip) {
   return arr.length > 15;
 }
 
+/* ---------- bozor proxy (brauzer Binance'ga kira olmasa ham ishlaydi) ---------- */
+async function upstreamJson(urls) {
+  let lastErr = null;
+  for (const u of urls) {
+    try {
+      const ctl = new AbortController();
+      const to = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(u, { signal: ctl.signal, headers: { "User-Agent": "TradeFree-Server/1.0" } });
+      clearTimeout(to);
+      if (!r.ok) throw new Error("upstream " + r.status);
+      return await r.json();
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("upstream failed");
+}
+const marketCache = new Map();
+async function cachedUpstream(key, urls) {
+  const now = Date.now();
+  const hit = marketCache.get(key);
+  if (hit && now - hit.t < 3000) return hit.data;
+  const data = await upstreamJson(urls);
+  marketCache.set(key, { t: now, data });
+  return data;
+}
+
 /* ---------- API ---------- */
 async function handleApi(req, res, url) {
   const m = req.method;
@@ -147,6 +172,40 @@ async function handleApi(req, res, url) {
   if (m === "OPTIONS") { sendJson(res, 204, {}); return; }
 
   if (m === "GET" && p === "/api/health") return sendJson(res, 200, { ok: true, mode: "server" });
+
+  if (m === "GET" && p === "/api/market/klines") {
+    const symbol = (url.searchParams.get("symbol") || "").toUpperCase();
+    const interval = url.searchParams.get("interval") || "1h";
+    const limit = Math.max(1, Math.min(1000, parseInt(url.searchParams.get("limit") || "500", 10) || 500));
+    if (!/^[A-Z0-9]{5,20}$/.test(symbol) || !["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"].includes(interval))
+      return sendErr(res, 400, "Bad symbol/interval");
+    const q = "?symbol=" + symbol + "&interval=" + interval + "&limit=" + limit;
+    try {
+      const data = await cachedUpstream("k:" + symbol + ":" + interval + ":" + limit, [
+        "https://data-api.binance.vision/api/v3/klines" + q,
+        "https://api.binance.com/api/v3/klines" + q,
+        "https://api1.binance.com/api/v3/klines" + q
+      ]);
+      return sendJson(res, 200, data);
+    } catch (e) { return sendErr(res, 502, "Bozor manbasiga ulanib bo'lmadi", "UPSTREAM"); }
+  }
+
+  if (m === "GET" && p === "/api/market/ticker24") {
+    let syms = [];
+    try { syms = JSON.parse(url.searchParams.get("symbols") || "[]"); } catch (e) {}
+    if (!Array.isArray(syms) || !syms.length || syms.length > 40 || !syms.every(s => /^[A-Z0-9]{5,20}$/.test(String(s).toUpperCase())))
+      return sendErr(res, 400, "Bad symbols");
+    syms = syms.map(s => String(s).toUpperCase());
+    const q = "?symbols=" + encodeURIComponent(JSON.stringify(syms));
+    try {
+      const data = await cachedUpstream("t:" + syms.join(","), [
+        "https://data-api.binance.vision/api/v3/ticker/24hr" + q,
+        "https://api.binance.com/api/v3/ticker/24hr" + q,
+        "https://api1.binance.com/api/v3/ticker/24hr" + q
+      ]);
+      return sendJson(res, 200, data);
+    } catch (e) { return sendErr(res, 502, "Bozor manbasiga ulanib bo'lmadi", "UPSTREAM"); }
+  }
 
   if (m === "POST" && p === "/api/register") {
     const b = await readBody(req).catch(() => null);

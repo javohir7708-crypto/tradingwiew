@@ -882,10 +882,14 @@ async function fetchBinanceKlines(bSym, tf, limit){
   limit = limit || 500;
   const iv = BINANCE_TF[tf] || "1h";
   const q = "?symbol="+bSym+"&interval="+iv+"&limit="+limit;
-  const data = await fetchJson([
+  const direct = [
     "https://data-api.binance.vision/api/v3/klines"+q,
-    "https://api.binance.com/api/v3/klines"+q
-  ]);
+    "https://api.binance.com/api/v3/klines"+q,
+    "https://api1.binance.com/api/v3/klines"+q
+  ];
+  // Server rejimida avval o'z serverimiz proksisi (provayder Binance'ni bloklasa ham ishlaydi)
+  const proxy = API_BASE+"/api/market/klines"+q;
+  const data = await fetchJson(cloudMode ? [proxy, ...direct] : [...direct, proxy]);
   return data.map(k=>({t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5]}))
              .filter(c=>isFinite(c.c));
 }
@@ -1127,10 +1131,14 @@ async function loadSymbol(key, tf){
 async function refreshCryptoTickers(){
   const syms = [...new Set(Object.values(SYMBOLS).filter(s=>s.binance).map(s=>s.binance).concat(["BTCJPY"]))];
   try{
-    const data = await fetchJson([
-      "https://data-api.binance.vision/api/v3/ticker/24hr?symbols="+encodeURIComponent(JSON.stringify(syms)),
-      "https://api.binance.com/api/v3/ticker/24hr?symbols="+encodeURIComponent(JSON.stringify(syms))
-    ]);
+    const tq = "?symbols="+encodeURIComponent(JSON.stringify(syms));
+    const directT = [
+      "https://data-api.binance.vision/api/v3/ticker/24hr"+tq,
+      "https://api.binance.com/api/v3/ticker/24hr"+tq,
+      "https://api1.binance.com/api/v3/ticker/24hr"+tq
+    ];
+    const proxyT = API_BASE+"/api/market/ticker24"+tq;
+    const data = await fetchJson(cloudMode ? [proxyT, ...directT] : [...directT, proxyT]);
     const bySym = {};
     (Array.isArray(data)?data:[data]).forEach(d=>{ bySym[d.symbol]=d; });
     Object.values(SYMBOLS).forEach(s=>{
@@ -1183,9 +1191,38 @@ async function refreshYahooQuotes(){
   renderWatchlist();
 }
 let lastYahooPoll = 0;
+let lastRealRetry = 0;
+async function silentRealRetry(){
+  const s = SYMBOLS[curKey];
+  try{
+    const r = await loadRealCandles(curKey, curTF);
+    candles = r.candles;
+    s.real = true; s.source = r.source;
+    remapDrawings();
+    indData = computeIndicators(candles);
+    buildDisplay();
+    if(candles.length){
+      s.livePrice = candles[candles.length-1].c;
+      $("tfBadge").textContent = curTF+" · real";
+      setSourceBadge();
+      updateHead(); updateLegend(hoverIdx); draw();
+      connectWS();
+      refreshCryptoTickers();
+      toast("Narxlar ulandi ✅","Real bozor ma'lumotlari yuklandi.");
+    }
+  }catch(e){}
+}
 async function pollCurrent(){
   const s = SYMBOLS[curKey];
-  if(!s.real || replayPos!==null) return;
+  if(replayPos!==null) return;
+  if(!s.real){
+    // Real manba ilk yuklanishda yetmagan bo'lsa — har 20sda jim qayta urinib ko'rish
+    if((s.binance || s.synthetic) && Date.now()-lastRealRetry > 20000){
+      lastRealRetry = Date.now();
+      await silentRealRetry();
+    }
+    return;
+  }
   if(s.yahoo && !s.binance){
     if(Date.now()-lastYahooPoll < 45000) return;
     lastYahooPoll = Date.now();
