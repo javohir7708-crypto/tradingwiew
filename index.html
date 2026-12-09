@@ -1010,7 +1010,7 @@ async function loadRealCandles(key, tf){
     try{
       const r = await apiFetch("/api/market/gold-klines?tf="+tf+"&limit=500", {timeout:25000});
       if(r && Array.isArray(r.candles) && r.candles.length>=20){
-        s._goldProxy = true;
+        s._goldProxy = (r.source && r.source!=="Binance (PAXG)");
         return {candles:r.candles, source:r.source || "Spot gold"};
       }
     }catch(e){ /* PAXG zaxirasiga tushamiz */ }
@@ -1268,11 +1268,12 @@ async function silentRealRetry(){
     }
   }catch(e){}
 }
-let pollingNow = false;
+let pollingNow = false, pollStartedAt = 0;
 async function pollCurrent(){
   const s = SYMBOLS[curKey];
-  if(replayPos!==null || pollingNow) return;
-  pollingNow = true;
+  if(replayPos!==null) return;
+  if(pollingNow && Date.now()-pollStartedAt < 20000) return;
+  pollingNow = true; pollStartedAt = Date.now();
   try{
     if(!s.real){
       // Real manba ilk yuklanishda yetmagan bo'lsa — har 20sda jim qayta urinib ko'rish
