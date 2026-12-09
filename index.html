@@ -752,6 +752,7 @@ let candles = [];          // {t,o,h,l,c,v}
 let dispCandles = [];      // ha-transformed if needed
 let indData = null;
 let visibleCount = 130;
+let priceScale = 1;        // narx o'qini tortib vertikal masshtab (1 = avto)
 let viewOffset = 0;        // 0 = latest at right
 let mouse = null;          // {x,y}
 let hoverIdx = -1;
@@ -794,6 +795,20 @@ function fmtTime(t){
 function fmtTimeFull(t){
   const d=new Date(t), p=n=>String(n).padStart(2,"0");
   return d.getDate()+" "+MONTHS[d.getMonth()]+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
+function candleCountdown(){
+  if(!candles.length || replayPos!==null) return null;
+  const step = TF_MAP[curTF]*1000;
+  const last = candles[candles.length-1];
+  let remain = last.t + step - Date.now();
+  if(remain < 0) remain = 0;
+  const p = n=>String(n).padStart(2,"0");
+  let sec = Math.floor(remain/1000);
+  const d = Math.floor(sec/86400); sec %= 86400;
+  const hh = Math.floor(sec/3600); sec %= 3600;
+  const mm = Math.floor(sec/60); sec %= 60;
+  const hms = hh>0 ? p(hh)+":"+p(mm)+":"+p(sec) : p(mm)+":"+p(sec);
+  return d>0 ? d+"d "+hms : hms;
 }
 function toast(title, sub, warn){
   const el=document.createElement("div"); el.className="toast"+(warn?" warn":"");
@@ -1304,6 +1319,11 @@ function computeLayout(vr){
   if(IND.bb){ for(let i=vr.start;i<=vr.end;i++){ if(indData.bbUp[i]){ mx=Math.max(mx,indData.bbUp[i]); mn=Math.min(mn,indData.bbLo[i]); } } }
   const pad=(mx-mn)*0.09 || mx*0.02 || 1;
   L.panes.main.min=mn-pad; L.panes.main.max=mx+pad;
+  if(priceScale!==1){
+    const MP0=L.panes.main;
+    const mid=(MP0.min+MP0.max)/2, rng=(MP0.max-MP0.min)*priceScale;
+    MP0.min=mid-rng/2; MP0.max=mid+rng/2;
+  }
   L.panes.main.vmx=vmx;
   if(L.panes.vol){ L.panes.vol.min=0; L.panes.vol.max=vmx*1.15||1; }
   if(L.panes.rsi){ L.panes.rsi.min=0; L.panes.rsi.max=100; }
@@ -1464,8 +1484,16 @@ function draw(){
     ctx.strokeStyle = lastC.c>=lastC.o? "rgba(8,153,129,.55)":"rgba(242,54,69,.55)";
     ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(plotW,y); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = lastC.c>=lastC.o? "#089981":"#f23645";
-    roundRect(plotW+2,y-10,AXIS_W-4,20,4); ctx.fill();
-    ctx.fillStyle="#fff"; ctx.font="bold 11px sans-serif"; ctx.fillText(fmtP(lastC.c), plotW+7, y+4); ctx.font="11px sans-serif";
+    const cd = candleCountdown();
+    const tagH = cd ? 37 : 20;
+    const ty = Math.max(MP.y0+2, Math.min(y-tagH/2, MP.y1-tagH-2));
+    roundRect(plotW+2,ty,AXIS_W-4,tagH,4); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="bold 11px sans-serif"; ctx.fillText(fmtP(lastC.c), plotW+7, ty+15);
+    if(cd){
+      ctx.font="10px sans-serif"; ctx.fillStyle="rgba(255,255,255,.88)";
+      ctx.fillText(cd, plotW+7, ty+29);
+    }
+    ctx.font="11px sans-serif";
   }
 
   /* drawings */
@@ -1601,6 +1629,7 @@ function updateLegend(idx){
   if(!c){ $("legend").innerHTML=""; return; }
   const up=c.c>=c.o, col= up? "#26a69a":"#ef5350";
   const chgPct = (dispCandles[effLen()-1].c - dispCandles[Math.max(0,effLen()-1-24)].c)/dispCandles[Math.max(0,effLen()-1-24)].c*100;
+  const cdTxt = (live && replayPos===null) ? candleCountdown() : null;
   let indTxt="";
   const iv=(arr)=> arr && arr[i]!==null && arr[i]!==undefined ? fmtP(arr[i]) : "—";
   if(IND.ma20) indTxt+=`<span class="ind">MA20 <b style="color:#ff9800">${iv(indData.ma20)}</b></span> `;
@@ -1611,7 +1640,7 @@ function updateLegend(idx){
   $("legend").innerHTML =
     `<div class="l1">${s.name} <span>${curTF} · ${s.desc}</span></div>`+
     `<div class="ohlc">${fmtTimeFull(c.t)} &nbsp; O <b style="color:${col}">${fmtP(c.o)}</b> H <b style="color:${col}">${fmtP(c.h)}</b> L <b style="color:${col}">${fmtP(c.l)}</b> C <b style="color:${col}">${fmtP(c.c)}</b> <b style="color:${col}">${(c.c-c.o>=0?"+":"")}${fmtP(c.c-c.o)}</b> <span style="color:${col}">(${(c.o?((c.c-c.o)/c.o*100):0).toFixed(2)}%)</span></div>`+
-    `<div>${indTxt}<span class="ind">Hajm <b style="color:#9598a1">${fmtVol(c.v)}</b></span> <span style="color:${chgPct>=0?"#26a69a":"#ef5350"}">${chgPct>=0?"+":""}${chgPct.toFixed(2)}%</span></div>`;
+    `<div>${indTxt}<span class="ind">Hajm <b style="color:#9598a1">${fmtVol(c.v)}</b></span> <span style="color:${chgPct>=0?"#26a69a":"#ef5350"}">${chgPct>=0?"+":""}${chgPct.toFixed(2)}%</span>${cdTxt?`<span class="ind"> · ⏱ <b style="color:#d1d4dc">${cdTxt}</b></span>`:""}</div>`;
 }
 
 /* ---------- POINTER INTERACTION ---------- */
@@ -1646,8 +1675,16 @@ canvas.addEventListener("pointerdown", e=>{
     return;
   }
   const vr=viewRangeCache;
-  if(pos.x>CW-AXIS_W || pos.y>CH-AXIS_H) return;
+  if(pos.x>CW || pos.y>CH) return;
   updateHover(pos);
+  // Narx o'qini (o'ng ustun) tortish — vertikal masshtab (TV'dagidek)
+  if(LAYOUT && pos.x>=LAYOUT.plotW){
+    if(pos.y<=LAYOUT.panes.main.y1){
+      dragState={mode:"scale", startY:pos.y, startFactor:priceScale};
+      canvas.style.cursor="ns-resize";
+    }
+    return; // o'q ustunida chizish/pan yo'q
+  }
   if(tool!=="select" && tool!=="measure" || tool==="measure"){
     if(tool==="hline"){
       const pt=snapPoint(pos.x,pos.y);
@@ -1697,7 +1734,9 @@ canvas.addEventListener("pointermove", e=>{
   }
   updateHover(pos);
   if(dragState){
-    if(dragState.mode==="pan"){
+    if(dragState.mode==="scale"){
+      priceScale = Math.max(0.12, Math.min(5, dragState.startFactor*Math.exp((pos.y-dragState.startY)*0.004)));
+    } else if(dragState.mode==="pan"){
       const dIdx = Math.round((pos.x-dragState.startX)/spacing());
       const maxOff = Math.max(0, effLen()-visibleCount);
       viewOffset = Math.max(0, Math.min(maxOff, dragState.startOffset + dIdx));
@@ -1735,12 +1774,12 @@ canvas.addEventListener("pointerup", e=>{
     // endi ekranga tekinganda yana shu asbob emas, grafik suriladi/tanlanadi
     if(committed){ setTool("select"); renderDrawingPanel(); }
   }
-  dragState=null; canvas.classList.remove("panning"); draw();
+  dragState=null; canvas.classList.remove("panning"); canvas.style.cursor=""; draw();
   saveProfile();
 });
 canvas.addEventListener("pointercancel", e=>{
   activePointers.delete(e.pointerId);
-  pinchState=null; dragState=null; tempDrawing=null; canvas.classList.remove("panning");
+  pinchState=null; dragState=null; tempDrawing=null; canvas.classList.remove("panning"); canvas.style.cursor="";
   setTool("select");
   draw();
 });
@@ -1764,7 +1803,7 @@ function updateHover(pos){
   const idx = idxForX(pos.x);
   hoverIdx = Math.max(0, Math.min(effLen()-1, Math.round(idx)));
 }
-function resetView(){ visibleCount=defaultVisible(); viewOffset=0; draw(); }
+function resetView(){ visibleCount=defaultVisible(); viewOffset=0; priceScale=1; draw(); }
 document.addEventListener("keydown", e=>{
   if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"||e.target.tagName==="SELECT") {
     if(e.key==="Escape") e.target.blur();
@@ -1964,6 +2003,10 @@ function tick(){
     }
     checkAlerts(last.c);
     updateHead(); updateLegend(hoverIdx); draw();
+  }
+  if(cur.real && live && replayPos===null && candles.length){
+    updateLegend(hoverIdx);
+    draw();
   }
   if(anyDemo) renderWatchlistVals();
   if($("screenerPanel").classList.contains("open")) renderScreener();
@@ -2332,7 +2375,7 @@ function finishCloudLogin(res, isNew, msg){
 
 function defaultProfile(){
   return {
-    v:1, symbol:"BTCUSDT", tf:"1H", chartType:"candles",
+    v:1, symbol:"BTCUSDT", tf:"1H", chartType:"candles", priceScale:1,
     indicators:{vol:true, ma20:true, ma50:false, ema20:true, bb:false, vwap:false, rsi:true, macd:false},
     settings:{grid:true, lastPrice:true},
     favorites:["BTCUSDT","ETHUSDT","XAUUSD","AAPL"],
@@ -2341,7 +2384,7 @@ function defaultProfile(){
 }
 function collectProfile(){
   return {
-    v:1, symbol:curKey, tf:curTF, chartType:chartType,
+    v:1, symbol:curKey, tf:curTF, chartType:chartType, priceScale:priceScale,
     indicators:Object.assign({}, IND),
     settings:{grid:SET.grid, lastPrice:SET.lastPrice},
     favorites:Object.values(SYMBOLS).filter(s=>s.fav).map(s=>s.key),
@@ -2385,6 +2428,7 @@ async function applyProfile(p){
   }
   syncSettingsUI();
   chartType = ["candles","line","area","ha"].includes(p.chartType) ? p.chartType : "candles";
+  priceScale = Math.max(0.12, Math.min(5, parseFloat(p.priceScale)||1));
   document.querySelectorAll(".type-btn").forEach(x=>x.classList.toggle("active", x.dataset.type===chartType));
   if(Array.isArray(p.favorites)) Object.values(SYMBOLS).forEach(s=>{ s.fav = p.favorites.includes(s.key); });
   drawingsBySymbol = p.drawingsBySymbol ? JSON.parse(JSON.stringify(p.drawingsBySymbol)) : {};
