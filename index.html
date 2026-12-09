@@ -706,7 +706,7 @@ const SYMBOLS = {
   EURUSD:{name:"EUR/USD", short:"EUR", desc:"Euro / AQSh dollari", type:"Forex", price:1.0883, dec:4, vola:0.0006, color:"#003399"},
   GBPJPY:{name:"GBP/JPY", short:"GBPJPY", desc:"Funt / Yapon iyenasi", type:"Forex", price:209.4, dec:2, vola:0.0011, color:"#012169"},
   USDJPY:{name:"USD/JPY", short:"USDJPY", desc:"Dollar / Yapon iyenasi", type:"Forex", price:161.2, dec:2, vola:0.0007, color:"#bc002d"},
-  XAUUSD:{name:"XAU/USD", short:"GOLD", desc:"Oltin / AQSh dollari (PAXG)", type:"Commodities", price:3751.5, dec:1, vola:0.0016, color:"#d4af37"},
+  XAUUSD:{name:"XAU/USD", short:"GOLD", desc:"Oltin / AQSh dollari (spot)", type:"Commodities", price:3751.5, dec:1, vola:0.0016, color:"#d4af37"},
   NAS100:{name:"QQQ", short:"QQQ", desc:"Invesco QQQ · Nasdaq-100 ETF (bStock)", type:"Indices", price:648.0, dec:2, vola:0.0015, color:"#2962ff"},
   SPX500:{name:"SPY", short:"SPY", desc:"SPDR S&P 500 ETF (bStock)", type:"Indices", price:723.4, dec:2, vola:0.0011, color:"#089981"},
 };
@@ -1006,6 +1006,15 @@ async function fetchSyntheticCandles(key, tf, limit){
 }
 async function loadRealCandles(key, tf){
   const s = SYMBOLS[key];
+  if(key==="XAUUSD" && cloudMode){
+    try{
+      const r = await apiFetch("/api/market/gold-klines?tf="+tf+"&limit=500", {timeout:25000});
+      if(r && Array.isArray(r.candles) && r.candles.length>=20){
+        s._goldProxy = true;
+        return {candles:r.candles, source:r.source || "Spot gold"};
+      }
+    }catch(e){ /* PAXG zaxirasiga tushamiz */ }
+  }
   if(s.synthetic){
     const cs = await fetchSyntheticCandles(key, tf, 500);
     if(cs.length<20) throw new Error("yetarli sham yo'q");
@@ -1077,7 +1086,7 @@ function closeWS(){
 function connectWS(){
   closeWS();
   const s = SYMBOLS[curKey];
-  if(!s.binance || !s.real) return;
+  if(!s.binance || !s.real || s._goldProxy) return;
   const iv = BINANCE_TF[curTF] || "1h";
   const url = "wss://data-stream.binance.vision/ws/" + s.binance.toLowerCase() + "@kline_" + iv;
   try{ ws = new WebSocket(url); }catch(e){ return; }
@@ -1091,6 +1100,7 @@ function connectWS(){
       else if(!last || nc.t>last.t) candles.push(nc);
       else return;
       s.livePrice = nc.c;
+      touchPrice();
       s.spark.push(nc.c); s.spark.shift();
       checkAlerts(nc.c);
       if(live && replayPos===null){
@@ -1144,6 +1154,7 @@ async function loadSymbol(key, tf){
   indData = computeIndicators(candles);
   buildDisplay();
   s.livePrice = candles[candles.length-1].c;
+  touchPrice();
   s.spark.push(s.livePrice); s.spark.shift();
   document.title = s.name+" "+fmtP(s.livePrice)+" · TradeFree";
   $("tfBadge").textContent = curTF+" · "+(s.real ? "real" : "demo");
@@ -1195,6 +1206,22 @@ async function refreshCryptoTickers(){
         }
       }
     }catch(e){}
+    // Oltin spot manbasi (Bybit/OKX) ishlatilsa — watchlist narxi ham o'sha manbadan
+    if(cloudMode && SYMBOLS.XAUUSD._goldProxy){
+      try{
+        const gt = await apiFetch("/api/market/gold-ticker", {timeout:12000});
+        const gx = SYMBOLS.XAUUSD;
+        if(gt && gt.price){
+          gx.livePrice = gt.price;
+          gx.bid = gt.bid || null; gx.ask = gt.ask || null;
+          if(gt.changePct!=null) gx.change = gt.changePct;
+          gx.real = true;
+          gx.spark.push(gt.price); gx.spark.shift();
+          if(gt.source) gx.source = gt.source;
+        }
+      }catch(e){}
+    }
+    touchPrice();
     if(SYMBOLS[curKey].binance || SYMBOLS[curKey].synthetic) setSourceBadge();
     renderWatchlist();
     updateHead();
@@ -1259,7 +1286,11 @@ async function pollCurrent(){
       if(Date.now()-lastYahooPoll < 45000) return;
       lastYahooPoll = Date.now();
     }
-    if(s.binance){
+    if(s._goldProxy){
+      const r = await apiFetch("/api/market/gold-klines?tf="+curTF+"&limit=3", {timeout:25000});
+      if(r && r.candles) mergeCandles(r.candles);
+      if(r && r.source){ s.source = r.source; setSourceBadge(); }
+    } else if(s.binance){
       const fresh = await fetchBinanceKlines(s.binance, curTF, 3);
       mergeCandles(fresh);
     } else if(s.synthetic){
@@ -1272,12 +1303,18 @@ async function pollCurrent(){
     const last = candles[candles.length-1];
     if(last){
       s.livePrice = last.c;
+      touchPrice();
       checkAlerts(last.c);
       indData = computeIndicators(candles); buildDisplay();
       if(live){ updateHead(); updateLegend(hoverIdx); draw(); }
     }
   }catch(e){} finally { pollingNow = false; }
 }
+
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState==="visible"){ pollCurrent(); refreshCryptoTickers(); }
+});
+window.addEventListener("focus", ()=>{ pollCurrent(); refreshCryptoTickers(); });
 
 /* ---------- CANVAS SETUP ---------- */
 function resize(){
@@ -2009,6 +2046,7 @@ function tick(){
     last.h=Math.max(last.h,last.c); last.l=Math.min(last.l,last.c);
     last.v*= (0.92+Math.random()*0.18);
     s.livePrice=last.c;
+    touchPrice();
     if(tickN%6===0){
       const step=TF_MAP[curTF]*1000;
       candles.push({t:last.t+step, o:last.c, h:last.c, l:last.c, c:last.c, v:last.v*0.4});
@@ -2028,9 +2066,9 @@ function tick(){
   if($("screenerPanel").classList.contains("open")) renderScreener();
 }
 let lastPriceAt = null;
+function touchPrice(){ lastPriceAt = new Date(); }
 function updateHead(){
   const s=SYMBOLS[curKey];
-  lastPriceAt = new Date();
   $("headPrice").textContent=fmtP(s.livePrice);
   const hc=$("headChange");
   hc.textContent=(s.change>=0?"+":"")+s.change.toFixed(2)+"%";
@@ -2042,6 +2080,7 @@ function updateHead(){
     hm.textContent = (s.bid && s.ask)
       ? "Bid "+fmtP2(s.bid, s.dec)+" · Ask "+fmtP2(s.ask, s.dec)+" · "+tstr
       : "Yangilandi "+tstr+(wsOpen?" · WS jonli":(cloudMode?" · server proksi":""));
+    hm.style.color = (lastPriceAt && (Date.now()-lastPriceAt.getTime()>20000)) ? "#f23645" : "";
   }
   document.title = s.name+" "+fmtP(s.livePrice)+" · TradeFree";
 }
@@ -2952,6 +2991,12 @@ function initFromStorage(){
   setInterval(pollCurrent, 8000);
   setInterval(()=>{ if(!wsOpen) pollCurrent(); }, 2000); // WS bo'lmasa — har 2s proksi orqali yangilash
   setInterval(()=>{ if(cloudMode) loadCloudAnnouncements(); }, 60000);
+  let pingBusy = false;
+  setInterval(()=>{ // Render free uyqusini oldini olish (har 50sda serverga tegish)
+    if(!cloudMode || pingBusy) return;
+    pingBusy = true;
+    apiFetch("/api/health", {timeout:45000}).catch(()=>{}).finally(()=>{ pingBusy=false; });
+  }, 50000);
   setTimeout(()=>toast("TradeFree ga xush kelibsiz! 👋", cloudMode ? "Cloud sinxronizatsiya yoqilgan: hisobingiz istalgan qurilmadan kirganda chizmalaringiz tiklanadi." : "Narxlar real bozordan yuklanmoqda. Sozlamalaringiz avtomatik saqlanadi — hisob yaratsangiz, qayta kirganda tiklanadi."), 600);
 })();
 window.addEventListener("resize", resize);
