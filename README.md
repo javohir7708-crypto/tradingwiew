@@ -81,6 +81,14 @@ Eslatma: Render free rejimda xizmat uxlab qoladi (birinchi ochishda ~30–60 son
 - **Narx alertlari**, **g'oya ulashish**, **skreener**, **kuzatuv ro'yxati** (sevimlilar, sparkline grafiklar), Qo'rquv/Ochko'zlik indeksi
 - **Grafikni rasmga (PNG) yuklab olish**, pan/zoom (g'ildirak + sudrash), klaviatura boshqaruvi
 
+## Mobil ilova (PWA) 📱
+
+Sayt **PWA** sifatida o'rnatiladi — telefon ekranida ikonka paydo bo'lib, ilovadek to'liq ekranda ochiladi (adres-bar yo'q):
+- **Android (Chrome):** saytdagi **"Ilova"** tugmasi (yoki brauzer menyusi ⋮ → "Ilovani o'rnatish")
+- **iPhone (Safari):** Ulashish ⤴ → "Ekranga qo'shish"
+- `manifest.webmanifest` + `service-worker.js` (offline qobiq: internet bo'lmasa ham ilova ochiladi, API narxlar tarmoqdan — keshlanmaydi) + `icons/` (TT logo, 192/512/180)
+- Play Store nashri kerak bo'lsa: shu PWA ni **Capacitor** yoki **TWA (Bubblewrap)** bilan o'rash mumkin (separate qadam).
+
 ## Mobil moslashuv
 
 - Telefondan ochilsa: yuqori panel ixcham, chizma asboblari pastdagi gorizontal lentada, kuzatuv ro'yxati **"★ Kuzatuv"** tugmasi bilan ochiladigan yon panelda (simvol tanlansa — yopiladi).

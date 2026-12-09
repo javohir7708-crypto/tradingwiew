@@ -3,6 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#131722">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TradeFree">
+<link rel="apple-touch-icon" href="/icons/apple-touch-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <title>TradeFree — Bepul TradingView Kloni</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
@@ -278,6 +286,9 @@
     #searchWrap .s-key{display:none}
     #sourceBadge{font-size:9px}
   }
+  @media (display-mode: standalone){
+    #topbar{padding-top:env(safe-area-inset-top,0px)}
+  }
 </style>
 </head>
 <body>
@@ -321,6 +332,10 @@
   <button class="tb-btn blue" id="publishBtn">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
     <span class="lbl">G'oya ulashish</span>
+  </button>
+  <button class="tb-btn hidden" id="installBtn" title="Ilovani telefonga o'rnatish">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+    <span class="lbl">Ilova</span>
   </button>
   <button class="tb-btn" id="bellBtn" title="Bildirishnomalar" style="position:relative">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
@@ -609,13 +624,41 @@
       <h3>Zaxira (backup) — sayt yangilanganda ma'lumotni saqlash</h3>
       <p style="color:var(--muted2);font-size:12px;line-height:1.6;margin-bottom:12px">
         Foydalanuvchilar va bildirishnomalar saqlanadi: <b style="color:var(--text)">server rejimida (server.js) — ma'lumotlar bazasida, sayt yangilanganda ham login/parollar ishlayveradi</b>; lokal rejimda — shu brauzerda (localStorage).
-        Manzil/domen almashganda yoki boshqa serverga ko'chganda — avval **Export** qilib, yangisiga **Import** qiling.
+        Manzil/domen almashganda yoki boshqa serverga ko'chganda — avval <b style="color:var(--text)">Export</b> qilib, yangisiga <b style="color:var(--text)">Import</b> qiling.
       </p>
       <div style="display:flex;gap:9px;flex-wrap:wrap">
         <button class="btn blue" id="admExport">⬇ Export (JSON yuklab olish)</button>
         <label class="btn" style="cursor:pointer">⬆ Import (fayl tanlash)<input type="file" id="admImport" accept=".json,application/json" hidden></label>
       </div>
     </section>
+  </div>
+</div>
+
+<!-- Install app modal -->
+<div class="modal-bg hidden" id="installModal">
+  <div class="modal">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <img src="/icons/icon-192.png" alt="TradeFree" style="width:54px;height:54px;border-radius:13px">
+      <div>
+        <h3 style="margin:0">TradeFree ilovasini o'rnatish</h3>
+        <p style="margin:2px 0 0">Telefonda alohida ilovadek ochiladi — brauzersiz, to'liq ekranda.</p>
+      </div>
+    </div>
+    <div style="background:#131722;border:1px solid var(--border);border-radius:9px;padding:12px 14px;margin-bottom:10px;line-height:1.7">
+      <b style="color:#fff">🤖 Android (Chrome):</b><br>
+      1. Yuqoridagi <b style="color:var(--text)">"Ilova"</b> tugmasini bosing yoki brauzer menyusi <b style="color:var(--text)">⋮</b> ni oching<br>
+      2. <b style="color:var(--text)">"Ilovani o'rnatish" / "Add to Home screen"</b> ni tanlang<br>
+      3. <b style="color:var(--text)">O'rnatish</b> — ikonka telefon ekranida chiqadi ✅
+    </div>
+    <div style="background:#131722;border:1px solid var(--border);border-radius:9px;padding:12px 14px;line-height:1.7">
+      <b style="color:#fff">🍎 iPhone (Safari):</b><br>
+      1. Pastdagi <b style="color:var(--text)">Ulashish ⤴</b> tugmasini bosing<br>
+      2. <b style="color:var(--text)">"Ekranga qo'shish" / "Add to Home Screen"</b> ni tanlang<br>
+      3. <b style="color:var(--text)">Qo'shish</b> — ikonka telefon ekranida chiqadi ✅
+    </div>
+    <div class="m-btns">
+      <button class="btn blue" onclick="closeModal('installModal')">Tushundim</button>
+    </div>
   </div>
 </div>
 
@@ -3001,6 +3044,47 @@ function initFromStorage(){
   setTimeout(()=>toast("TradeFree ga xush kelibsiz! 👋", cloudMode ? "Cloud sinxronizatsiya yoqilgan: hisobingiz istalgan qurilmadan kirganda chizmalaringiz tiklanadi." : "Narxlar real bozordan yuklanmoqda. Sozlamalaringiz avtomatik saqlanadi — hisob yaratsangiz, qayta kirganda tiklanadi."), 600);
 })();
 window.addEventListener("resize", resize);
+</script>
+<script>
+/* ---------- PWA: service worker + ilova o'rnatish ---------- */
+(function(){
+  if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("/service-worker.js").catch(function(){});
+    });
+  }
+  var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  var btn = document.getElementById("installBtn");
+  var modal = document.getElementById("installModal");
+  var deferredPrompt = null;
+  function showBtn(){ if(btn && !isStandalone) btn.classList.remove("hidden"); }
+  function hideBtn(){ if(btn) btn.classList.add("hidden"); }
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+    showBtn();
+  });
+  window.addEventListener("appinstalled", function(){
+    hideBtn();
+    try{ toast("Ilova o'rnatildi! 🎉", "TradeFree endi telefoningiz ekranida."); }catch(err){}
+  });
+  var ua = navigator.userAgent || "";
+  var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isCoarse = window.matchMedia("(pointer: coarse)").matches;
+  if(!isStandalone && (isIOS || isCoarse)) showBtn();
+  if(btn){
+    btn.addEventListener("click", async function(){
+      if(deferredPrompt){
+        deferredPrompt.prompt();
+        try{ await deferredPrompt.userChoice; }catch(err){}
+        deferredPrompt = null;
+        hideBtn();
+      } else if(modal){
+        modal.classList.remove("hidden");
+      }
+    });
+  }
+})();
 </script>
 </body>
 </html>
