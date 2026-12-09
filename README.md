@@ -87,6 +87,7 @@ Sayt **PWA** sifatida o'rnatiladi — telefon ekranida ikonka paydo bo'lib, ilov
 - **Android (Chrome):** saytdagi **"Ilova"** tugmasi (yoki brauzer menyusi ⋮ → "Ilovani o'rnatish")
 - **iPhone (Safari):** Ulashish ⤴ → "Ekranga qo'shish"
 - `manifest.webmanifest` + `service-worker.js` (offline qobiq: internet bo'lmasa ham ilova ochiladi, API narxlar tarmoqdan — keshlanmaydi) + `icons/` (TT logo, 192/512/180)
+- 🔔 **Web Push:** telefonda qo'ng'iroqcha (🔔) → **"Push bildirishnomalarni yoqish"** → ruxsat bering. Shundan keyin admin xabari ilova yopiq bo'lsa ham telefon ekraniga (lock screen) keladi. Server tomonda VAPID kalitlar `data.json` da avtomatik yaratiladi; `web-push` paketi `package.json` da bor (Render `npm install` qiladi). iPhone'da push faqat o'rnatilgan PWA'da ishlaydi (iOS 16.4+).
 - Play Store nashri kerak bo'lsa: shu PWA ni **Capacitor** yoki **TWA (Bubblewrap)** bilan o'rash mumkin (separate qadam).
 
 ## Mobil moslashuv

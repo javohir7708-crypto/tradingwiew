@@ -364,6 +364,7 @@
   <!-- bell dropdown -->
   <div id="bellDrop" class="drop hidden" style="right:10px;top:46px;width:min(370px,94vw);max-height:62vh;overflow-y:auto;padding:10px">
     <div style="font-weight:700;color:#fff;padding:2px 4px 8px">🔔 Bildirishnomalar</div>
+    <button id="pushToggleBtn" class="btn" style="width:100%;margin-bottom:9px;display:none">🔔 Push bildirishnomalarni yoqish</button>
     <div id="bellList"></div>
   </div>
 
@@ -2479,6 +2480,7 @@ function finishCloudLogin(res, isNew, msg){
   $("userDrop").classList.add("hidden");
   if(!isNew) applyProfile(res.user.profile);
   loadCloudAnnouncements();
+  syncPushEmail();
   toast(msg || ("Xush kelibsiz, " + res.user.name + "! 👋"), "Profilingiz cloud bilan sinxronlashtirildi.");
 }
 
@@ -2625,6 +2627,7 @@ function loginUser(user, isNew){
   updateBellBadge();
   closeModal("authModal");
   $("userDrop").classList.add("hidden");
+  syncPushEmail();
   if(isNew){
     toast("Xush kelibsiz, "+user.name+"! 🎉","Hisob yaratildi. Grafik sozlamalaringiz endi shu hisobda saqlanadi.");
   } else {
@@ -2752,11 +2755,13 @@ async function loadCloudAnnouncements(){
   }catch(e){}
 }
 let adminRows = null;
+let adminPushCount = 0;
 async function refreshAdminRows(){
   if(!cloudMode){ adminRows = null; return; }
   try{
     const r = await apiFetch("/api/admin/users");
     if(r && Array.isArray(r.users)) adminRows = r.users;
+    if(r && typeof r.pushSubs === "number") adminPushCount = r.pushSubs;
   }catch(e){}
 }
 function myAnnKey(){ return currentUser ? currentUser.email : "guest"; }
@@ -2783,6 +2788,62 @@ function markAllAnnSeen(){
   lsSet("tf_seen_ann", seenAnn);
   updateBellBadge();
 }
+/* ---------- Web Push (telefonga lock-screen bildirishnoma) ---------- */
+function urlBase64ToUint8Array(base64String){
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const output = new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++) output[i] = raw.charCodeAt(i);
+  return output;
+}
+async function currentPushSub(){
+  if(!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function syncPushEmail(){
+  if(!cloudMode) return;
+  try{
+    const sub = await currentPushSub();
+    if(sub) await apiFetch("/api/push/subscribe", {method:"POST", body:{subscription:sub.toJSON()}});
+  }catch(e){}
+}
+async function updatePushUI(){
+  const b = $("pushToggleBtn");
+  if(!b) return;
+  const supported = window.isSecureContext && ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
+  b.style.display = supported ? "" : "none";
+  if(!supported) return;
+  let sub = null;
+  try{ sub = await currentPushSub(); }catch(e){}
+  b.textContent = sub ? "✅ Push yoqilgan — o'chirish uchun bosing" : "🔔 Push bildirishnomalarni yoqish";
+}
+async function togglePush(){
+  if(!cloudMode){ toast("Push faqat server rejimida ishlaydi","Saytni server.js yoki Render manzili orqali oching.",true); return; }
+  if(!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)){ toast("Brauzer pushni qo'llab-quvvatlamaydi","",true); return; }
+  try{
+    const existing = await currentPushSub();
+    if(existing){
+      try{ await apiFetch("/api/push/unsubscribe", {method:"POST", body:{endpoint:existing.endpoint}}); }catch(e){}
+      await existing.unsubscribe();
+      toast("Push o'chirildi","Endi bildirishnomalar faqat ilova ichida chiqadi.");
+      updatePushUI();
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if(perm!=="granted"){ toast("Ruxsat berilmadi","Push uchun brauzer sozlamasidan bildirishnomalarga ruxsat bering.",true); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const pkRes = await apiFetch("/api/push/vapid-public-key");
+    const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:urlBase64ToUint8Array(pkRes.publicKey)});
+    await apiFetch("/api/push/subscribe", {method:"POST", body:{subscription:sub.toJSON()}});
+    toast("Push yoqildi! 🔔","Admin xabari endi telefoningizga ham keladi.");
+    updatePushUI();
+  }catch(e){
+    toast("Push xatosi", e.message || "Qayta urining", true);
+  }
+}
+$("pushToggleBtn").addEventListener("click", e=>{ e.stopPropagation(); togglePush(); });
 function annTypeLabel(t){ return t==="warning" ? "⚠️ Muhim" : t==="promo" ? "🎉 Yangilik" : "ℹ️ Ma'lumot"; }
 function annDate(ts){ try{ return new Date(ts).toLocaleString("uz-UZ"); }catch(e){ return ""; } }
 function annItemHtml(a, adminMode){
@@ -2834,7 +2895,8 @@ function renderAdmin(){
     '<div class="adm-stat"><b>'+userList.length+'</b><span>Foydalanuvchilar</span></div>' +
     '<div class="adm-stat"><b>'+announcements.length+'</b><span>Bildirishnomalar</span></div>' +
     '<div class="adm-stat"><b>'+drawCount+'</b><span>Jami chizmalar</span></div>' +
-    '<div class="adm-stat"><b>'+storageKb+' KB</b><span>Saqlangan ma\'lumot</span></div>';
+    '<div class="adm-stat"><b>'+storageKb+' KB</b><span>Saqlangan ma\'lumot</span></div>' +
+    '<div class="adm-stat"><b>'+(cloudMode ? adminPushCount : 0)+'</b><span>Push obunalar</span></div>';
   $("admUsers").innerHTML = userList.map(u=>{
     const p = u.profile || {};
     const dc = (typeof u.drawingsCount==="number") ? u.drawingsCount : Object.values(p.drawingsBySymbol||{}).reduce((a,arr)=>a+(Array.isArray(arr)?arr.length:0),0);
@@ -2877,7 +2939,7 @@ $("admSend").addEventListener("click", async ()=>{
       $("admAnnTitle").value=""; $("admAnnBody").value=""; $("admAnnEmail").value="";
       renderAdmin();
       updateBellBadge();
-      toast("Bildirishnoma yuborildi 🔔", target ? target+" ga shaxsiy xabar yuborildi (server)." : "Barcha foydalanuvchilar ko'radi (server).");
+      toast("Bildirishnoma yuborildi 🔔", (target ? target+" ga shaxsiy xabar yuborildi (server)." : "Barcha foydalanuvchilar ko'radi (server).") + (typeof res.pushed==="number" ? " Push: "+res.pushed+" qurilmaga yetkazildi." : ""));
       return;
     }catch(e){
       if(e.status>=400 && e.status<500){ toast("Yuborib bo'lmadi", e.message || "Xatolik", true); return; }
@@ -3021,6 +3083,7 @@ function initFromStorage(){
   resize();
   updateHead();
   updateBellBadge();
+  updatePushUI();
   setTimeout(()=>{
     if(unreadCount()>0){
       const a = visibleAnnouncements()[0];

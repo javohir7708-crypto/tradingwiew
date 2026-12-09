@@ -1,5 +1,5 @@
 /* TradeFree PWA service worker — ilova qobig'ini keshlash (offline) */
-const CACHE = "tradefree-v1";
+const CACHE = "tradefree-v2";
 const SHELL = [
   "/",
   "/index.html",
@@ -20,6 +20,33 @@ self.addEventListener("activate", (e) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+  );
+});
+
+/* Web Push — serverdan kelgan bildirishnomani ekranda ko'rsatish */
+self.addEventListener("push", (e) => {
+  let data = { title: "TradeFree", body: "" };
+  try { if (e.data) data = Object.assign(data, e.data.json()); } catch (err) {}
+  e.waitUntil(
+    self.registration.showNotification(data.title || "TradeFree", {
+      body: data.body || "",
+      icon: "/icons/icon-512.png",
+      badge: "/icons/icon-192.png",
+      tag: data.id || "tradefree",
+      data: { url: "/" }
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if ("focus" in c) { c.focus(); if (c.navigate) c.navigate("/"); return; }
+      }
+      return clients.openWindow("/");
+    })
   );
 });
 

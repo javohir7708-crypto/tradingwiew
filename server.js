@@ -31,6 +31,7 @@ function loadDB() {
   try { db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) {}
   if (!db.users || typeof db.users !== "object") db.users = {};
   if (!Array.isArray(db.announcements)) db.announcements = [];
+  if (!Array.isArray(db.pushSubs)) db.pushSubs = [];
   if (!db.meta || typeof db.meta !== "object") db.meta = {};
   if (!db.meta.secret) db.meta.secret = crypto.randomBytes(32).toString("hex");
 }
@@ -324,6 +325,40 @@ async function handleApi(req, res, url) {
     } catch (e) { return sendErr(res, 502, "Oltin manbasiga ulanib bo'lmadi", "UPSTREAM"); }
   }
 
+  if (m === "GET" && p === "/api/push/vapid-public-key") {
+    if (!webpush || !db.meta.vapid) return sendErr(res, 503, "Push mavjud emas", "NO_PUSH");
+    return sendJson(res, 200, { publicKey: db.meta.vapid.publicKey });
+  }
+
+  if (m === "POST" && p === "/api/push/subscribe") {
+    const b = await readBody(req).catch(() => null);
+    const sub = b && b.subscription;
+    if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth || !String(sub.endpoint).startsWith("https://"))
+      return sendErr(res, 400, "Obuna formati noto'g'ri");
+    const u = authUser(req);
+    const rec = {
+      endpoint: String(sub.endpoint),
+      keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) },
+      email: u ? u.email : null,
+      ua: String(req.headers["user-agent"] || "").slice(0, 160),
+      updatedAt: Date.now()
+    };
+    const idx = db.pushSubs.findIndex(s => s.endpoint === rec.endpoint);
+    if (idx >= 0) db.pushSubs[idx] = rec;
+    else db.pushSubs.push(rec);
+    saveDB();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (m === "POST" && p === "/api/push/unsubscribe") {
+    const b = await readBody(req).catch(() => null);
+    if (b && b.endpoint) {
+      db.pushSubs = db.pushSubs.filter(s => s.endpoint !== String(b.endpoint));
+      saveDB();
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+
   if (m === "POST" && p === "/api/register") {
     const b = await readBody(req).catch(() => null);
     if (!b) return sendErr(res, 400, "Noto'g'ri ma'lumot");
@@ -393,7 +428,26 @@ async function handleApi(req, res, url) {
     const ann = { id: "a" + Date.now() + Math.floor(Math.random() * 999), title, body, type, target, createdAt: Date.now(), author: u.name };
     db.announcements.unshift(ann);
     saveDB();
-    return sendJson(res, 201, { announcement: ann });
+    let pushed = 0, failed = 0;
+    if (webpush) {
+      const payload = JSON.stringify({ title: ann.title, body: ann.body, type: ann.type, id: ann.id });
+      const dead = [];
+      for (const s of (db.pushSubs || [])) {
+        if (ann.target && s.email !== ann.target) continue;
+        try {
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload);
+          pushed++;
+        } catch (e) {
+          failed++;
+          if (e.statusCode === 404 || e.statusCode === 410) dead.push(s.endpoint);
+        }
+      }
+      if (dead.length) {
+        db.pushSubs = db.pushSubs.filter(s => !dead.includes(s.endpoint));
+        saveDB();
+      }
+    }
+    return sendJson(res, 201, { announcement: ann, pushed, failed });
   }
 
   const annDel = p.match(/^\/api\/announcements\/(.+)$/);
@@ -414,7 +468,7 @@ async function handleApi(req, res, url) {
       drawingsCount: countDrawings(x.profile),
       profile: { symbol: x.profile && x.profile.symbol || null, tf: x.profile && x.profile.tf || null }
     }));
-    return sendJson(res, 200, { users: rows });
+    return sendJson(res, 200, { users: rows, pushSubs: (db.pushSubs || []).length });
   }
 
   const userMatch = p.match(/^\/api\/admin\/users\/(.+?)(?:\/reset-password)?$/);
@@ -500,6 +554,26 @@ const server = http.createServer(async (req, res) => {
 loadDB();
 seedAdmin();
 saveDB();
+
+/* ---------- Web Push (VAPID) ---------- */
+let webpush = null;
+try { webpush = require("web-push"); } catch (e) { console.warn("[push] web-push paketi topilmadi — npm install qiling (push o'chiq)"); }
+if (webpush) {
+  try {
+    if (!db.meta.vapid) {
+      const keys = webpush.generateVAPIDKeys();
+      db.meta.vapid = { publicKey: keys.publicKey, privateKey: keys.privateKey };
+      saveDB();
+      console.log("[push] VAPID kalitlar yaratildi (data.json da saqlandi)");
+    }
+    const subject = process.env.VAPID_SUBJECT || ("mailto:" + ADMIN_EMAIL);
+    webpush.setVapidDetails(subject, db.meta.vapid.publicKey, db.meta.vapid.privateKey);
+    console.log("[push] Web Push yoqilgan");
+  } catch (e) {
+    console.error("[push] VAPID xato:", e.message);
+    webpush = null;
+  }
+}
 server.listen(PORT, HOST, () => {
   console.log("TradeFree server: http://localhost:" + PORT + "  (API: /api/health)");
 });
