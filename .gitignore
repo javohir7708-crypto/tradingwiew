@@ -1,0 +1,11 @@
+# TradeFree — GitHub'ga yuklanmaydigan fayllar
+data.json
+data.json.tmp
+node_modules/
+.env
+*.log
+test_*.html
+check.js
+shot*.png
+mob*.png
+.DS_Store

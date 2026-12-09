@@ -45,6 +45,7 @@
   #headPriceBox{display:flex;flex-direction:column;line-height:1.15;min-width:118px}
   #headPriceBox .p1{font-size:14px;font-weight:700}
   #headPriceBox .p2{font-size:11px}
+  #headPriceBox .p3{font-size:10px;color:var(--muted);white-space:nowrap}
   .up{color:#26a69a}.dn{color:#ef5350}
   .avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#2962ff,#7b2ff7);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex:none;cursor:pointer}
   .spacer{flex:1}
@@ -301,6 +302,7 @@
   <div id="headPriceBox">
     <span class="p1" id="headName">BTC/USDT</span>
     <span class="p2"><span id="headPrice">—</span> &nbsp;<span id="headChange">—</span></span>
+    <span class="p3" id="headMeta"></span>
   </div>
 
   <div class="spacer"></div>
@@ -1012,7 +1014,9 @@ async function loadRealCandles(key, tf){
   if(s.binance){
     const cs = await fetchBinanceKlines(s.binance, tf, 500);
     if(cs.length<20) throw new Error("yetarli sham yo'q");
-    return {candles:cs, source:"Binance"};
+    const BSTOCK = ["AAPLBUSDT","TSLABUSDT","NVDABUSDT","MSFTBUSDT","AMZNBUSDT","QQQBUSDT","SPYBUSDT"];
+    const src = BSTOCK.includes(s.binance) ? "Binance bStock" : (s.binance==="PAXGUSDT" ? "Binance (PAXG)" : "Binance");
+    return {candles:cs, source:src};
   }
   if(s.yahoo){
     const r = await fetchYahooChart(s.yahoo, tf);
@@ -1058,8 +1062,16 @@ function setSourceBadge(){
 }
 
 /* ---------- BINANCE WEBSOCKET (jonli kripto) ---------- */
-let ws = null, wsRetry = 0;
+let ws = null, wsRetry = 0, wsOpen = false;
+function updateLiveDot(){
+  const dot = document.querySelector("#liveBtn .live-dot");
+  if(!dot) return;
+  if(!live){ dot.style.background = "var(--orange)"; return; }
+  dot.style.background = wsOpen ? "var(--green)" : "var(--orange)";
+  $("liveBtn").title = wsOpen ? "Binance WebSocket: jonli (real vaqtda yangilanadi)" : "WebSocket mavjud emas — narxlar har 2 soniyada yangilanadi";
+}
 function closeWS(){
+  wsOpen = false;
   if(ws){ try{ ws.onclose=null; ws.close(); }catch(e){} ws=null; }
 }
 function connectWS(){
@@ -1088,13 +1100,13 @@ function connectWS(){
     }catch(e){}
   };
   ws.onclose = ()=>{
-    ws = null;
+    ws = null; wsOpen = false; updateLiveDot();
     if(wsRetry < 5 && SYMBOLS[curKey]===s){
       wsRetry++;
       setTimeout(()=>{ if(SYMBOLS[curKey]===s) connectWS(); }, 2500);
     }
   };
-  ws.onopen = ()=>{ wsRetry = 0; };
+  ws.onopen = ()=>{ wsRetry = 0; wsOpen = true; updateLiveDot(); };
 }
 
 /* ---------- LOAD SYMBOL ---------- */
@@ -1161,6 +1173,8 @@ async function refreshCryptoTickers(){
       const d = bySym[s.binance]; if(!d) return;
       s.livePrice = parseFloat(d.lastPrice);
       s.change = parseFloat(d.priceChangePercent);
+      s.bid = parseFloat(d.bidPrice) || null;
+      s.ask = parseFloat(d.askPrice) || null;
       s.real = true; if(s.source==="DEMO") s.source = "Binance";
       s.spark.push(s.livePrice); s.spark.shift();
     });
@@ -1227,22 +1241,24 @@ async function silentRealRetry(){
     }
   }catch(e){}
 }
+let pollingNow = false;
 async function pollCurrent(){
   const s = SYMBOLS[curKey];
-  if(replayPos!==null) return;
-  if(!s.real){
-    // Real manba ilk yuklanishda yetmagan bo'lsa — har 20sda jim qayta urinib ko'rish
-    if((s.binance || s.synthetic) && Date.now()-lastRealRetry > 20000){
-      lastRealRetry = Date.now();
-      await silentRealRetry();
-    }
-    return;
-  }
-  if(s.yahoo && !s.binance){
-    if(Date.now()-lastYahooPoll < 45000) return;
-    lastYahooPoll = Date.now();
-  }
+  if(replayPos!==null || pollingNow) return;
+  pollingNow = true;
   try{
+    if(!s.real){
+      // Real manba ilk yuklanishda yetmagan bo'lsa — har 20sda jim qayta urinib ko'rish
+      if((s.binance || s.synthetic) && Date.now()-lastRealRetry > 20000){
+        lastRealRetry = Date.now();
+        await silentRealRetry();
+      }
+      return;
+    }
+    if(s.yahoo && !s.binance){
+      if(Date.now()-lastYahooPoll < 45000) return;
+      lastYahooPoll = Date.now();
+    }
     if(s.binance){
       const fresh = await fetchBinanceKlines(s.binance, curTF, 3);
       mergeCandles(fresh);
@@ -1260,7 +1276,7 @@ async function pollCurrent(){
       indData = computeIndicators(candles); buildDisplay();
       if(live){ updateHead(); updateLegend(hoverIdx); draw(); }
     }
-  }catch(e){}
+  }catch(e){} finally { pollingNow = false; }
 }
 
 /* ---------- CANVAS SETUP ---------- */
@@ -2011,12 +2027,22 @@ function tick(){
   if(anyDemo) renderWatchlistVals();
   if($("screenerPanel").classList.contains("open")) renderScreener();
 }
+let lastPriceAt = null;
 function updateHead(){
   const s=SYMBOLS[curKey];
+  lastPriceAt = new Date();
   $("headPrice").textContent=fmtP(s.livePrice);
   const hc=$("headChange");
   hc.textContent=(s.change>=0?"+":"")+s.change.toFixed(2)+"%";
   hc.className = s.change>=0? "up":"dn";
+  const hm = $("headMeta");
+  if(hm){
+    const p=n=>String(n).padStart(2,"0");
+    const tstr = p(lastPriceAt.getHours())+":"+p(lastPriceAt.getMinutes())+":"+p(lastPriceAt.getSeconds());
+    hm.textContent = (s.bid && s.ask)
+      ? "Bid "+fmtP2(s.bid, s.dec)+" · Ask "+fmtP2(s.ask, s.dec)+" · "+tstr
+      : "Yangilandi "+tstr+(wsOpen?" · WS jonli":(cloudMode?" · server proksi":""));
+  }
   document.title = s.name+" "+fmtP(s.livePrice)+" · TradeFree";
 }
 
@@ -2187,7 +2213,7 @@ $("liveBtn").addEventListener("click", ()=>{
   if(replayPos!==null){ toast("Avval qayta ijroni yoping","Qayta ijro rejimida jonli pauzada.",true); return; }
   live=!live;
   $("liveLbl").textContent = live? "Jonli":"Pauza";
-  $("liveBtn").querySelector(".live-dot").style.background = live? "var(--green)":"var(--orange)";
+  updateLiveDot();
   $("tfBadge").textContent = curTF+" · "+(SYMBOLS[curKey].real?"real":"demo")+(live?" · jonli":" · pauza");
   toast(live?"Jonli yangilanish yoqildi":"Pauza", live?"Grafik real vaqtda yangilanmoqda.":"Grafik muzlatildi.");
 });
@@ -2924,6 +2950,7 @@ function initFromStorage(){
   setInterval(refreshCryptoTickers, 15000);
   setInterval(refreshYahooQuotes, 60000);
   setInterval(pollCurrent, 8000);
+  setInterval(()=>{ if(!wsOpen) pollCurrent(); }, 2000); // WS bo'lmasa — har 2s proksi orqali yangilash
   setInterval(()=>{ if(cloudMode) loadCloudAnnouncements(); }, 60000);
   setTimeout(()=>toast("TradeFree ga xush kelibsiz! 👋", cloudMode ? "Cloud sinxronizatsiya yoqilgan: hisobingiz istalgan qurilmadan kirganda chizmalaringiz tiklanadi." : "Narxlar real bozordan yuklanmoqda. Sozlamalaringiz avtomatik saqlanadi — hisob yaratsangiz, qayta kirganda tiklanadi."), 600);
 })();

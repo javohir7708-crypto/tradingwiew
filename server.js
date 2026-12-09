@@ -145,7 +145,7 @@ async function upstreamJson(urls) {
   for (const u of urls) {
     try {
       const ctl = new AbortController();
-      const to = setTimeout(() => ctl.abort(), 8000);
+      const to = setTimeout(() => ctl.abort(), 4000);
       const r = await fetch(u, { signal: ctl.signal, headers: { "User-Agent": "TradeFree-Server/1.0" } });
       clearTimeout(to);
       if (!r.ok) throw new Error("upstream " + r.status);
@@ -155,10 +155,10 @@ async function upstreamJson(urls) {
   throw lastErr || new Error("upstream failed");
 }
 const marketCache = new Map();
-async function cachedUpstream(key, urls) {
+async function cachedUpstream(key, urls, ttl) {
   const now = Date.now();
   const hit = marketCache.get(key);
-  if (hit && now - hit.t < 3000) return hit.data;
+  if (hit && now - hit.t < (ttl || 1000)) return hit.data;
   const data = await upstreamJson(urls);
   marketCache.set(key, { t: now, data });
   return data;
@@ -182,10 +182,10 @@ async function handleApi(req, res, url) {
     const q = "?symbol=" + symbol + "&interval=" + interval + "&limit=" + limit;
     try {
       const data = await cachedUpstream("k:" + symbol + ":" + interval + ":" + limit, [
-        "https://data-api.binance.vision/api/v3/klines" + q,
         "https://api.binance.com/api/v3/klines" + q,
+        "https://data-api.binance.vision/api/v3/klines" + q,
         "https://api1.binance.com/api/v3/klines" + q
-      ]);
+      ], 1000);
       return sendJson(res, 200, data);
     } catch (e) { return sendErr(res, 502, "Bozor manbasiga ulanib bo'lmadi", "UPSTREAM"); }
   }
@@ -199,10 +199,10 @@ async function handleApi(req, res, url) {
     const q = "?symbols=" + encodeURIComponent(JSON.stringify(syms));
     try {
       const data = await cachedUpstream("t:" + syms.join(","), [
-        "https://data-api.binance.vision/api/v3/ticker/24hr" + q,
         "https://api.binance.com/api/v3/ticker/24hr" + q,
+        "https://data-api.binance.vision/api/v3/ticker/24hr" + q,
         "https://api1.binance.com/api/v3/ticker/24hr" + q
-      ]);
+      ], 1000);
       return sendJson(res, 200, data);
     } catch (e) { return sendErr(res, 502, "Bozor manbasiga ulanib bo'lmadi", "UPSTREAM"); }
   }
