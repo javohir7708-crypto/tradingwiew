@@ -169,17 +169,17 @@ const TF_BYBIT = { "1m": "1", "5m": "5", "15m": "15", "1H": "60", "4H": "240", "
 const TF_OKX = { "1m": "1m", "5m": "5m", "15m": "15m", "1H": "1H", "4H": "4H", "1D": "1D", "1W": "1W", "1M": "1M" };
 const TF_BIN = { "1m": "1m", "5m": "5m", "15m": "15m", "1H": "1h", "4H": "4h", "1D": "1d", "1W": "1w", "1M": "1M" };
 async function goldKlines(tf, limit) {
-  // Asosiy manba — PAXG (spot XAU/USD ga eng yaqin: USDT farqi minimal).
-  // Bybit/OKX perp premiumi +20-30$ berishi mumkin, shu uchun ular — zaxira.
+  // TradingView OANDA:XAUUSD (spot) bilan solishtiruv: TV narxi PAXG dan ~+25$,
+  // OKX XAU perp esa TV ga deyarli teng (perp premiumi PAXG diskontini yopadi).
+  // Tartib: OKX -> Bybit -> PAXG (zaxira).
   try {
-    const q = "?symbol=PAXGUSDT&interval=" + TF_BIN[tf] + "&limit=" + limit;
-    const raw = await cachedUpstream("k:PAXGUSDT:" + TF_BIN[tf] + ":" + limit, [
-      "https://api.binance.com/api/v3/klines" + q,
-      "https://data-api.binance.vision/api/v3/klines" + q
-    ], 1000);
-    const candles = raw.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c));
-    if (candles.length >= 20) return { source: "Binance (PAXG)", candles };
-    throw new Error("paxg empty");
+    const url = "https://www.okx.com/api/v5/market/candles?instId=XAU-USDT-SWAP&bar=" + TF_OKX[tf] + "&limit=" + Math.min(limit, 300);
+    const d = await upstreamJson([url]);
+    if (d.code === "0" && Array.isArray(d.data) && d.data.length >= 20) {
+      const candles = d.data.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c)).sort((a, b) => a.t - b.t);
+      if (candles.length >= 20) return { source: "OKX XAU perp", candles };
+    }
+    throw new Error("okx empty");
   } catch (e) {}
   try {
     const url = "https://api.bybit.com/v5/market/kline?category=linear&symbol=XAUUSD&interval=" + TF_BYBIT[tf] + "&limit=" + Math.min(limit, 1000);
@@ -191,25 +191,24 @@ async function goldKlines(tf, limit) {
     }
     throw new Error("bybit empty");
   } catch (e) {}
-  const url = "https://www.okx.com/api/v5/market/candles?instId=XAU-USDT-SWAP&bar=" + TF_OKX[tf] + "&limit=" + Math.min(limit, 300);
-  const d = await upstreamJson([url]);
-  if (d.code === "0" && Array.isArray(d.data) && d.data.length >= 20) {
-    const candles = d.data.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c)).sort((a, b) => a.t - b.t);
-    if (candles.length >= 20) return { source: "OKX XAU perp", candles };
-  }
+  const q = "?symbol=PAXGUSDT&interval=" + TF_BIN[tf] + "&limit=" + limit;
+  const raw = await cachedUpstream("k:PAXGUSDT:" + TF_BIN[tf] + ":" + limit, [
+    "https://api.binance.com/api/v3/klines" + q,
+    "https://data-api.binance.vision/api/v3/klines" + q
+  ], 1000);
+  const candles = raw.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c));
+  if (candles.length >= 1) return { source: "Binance (PAXG)", candles };
   throw new Error("all gold sources failed");
 }
 async function goldTicker() {
   try {
-    const q = "?symbol=PAXGUSDT";
-    const d = await cachedUpstream("t:PAXGUSDT", [
-      "https://api.binance.com/api/v3/ticker/24hr" + q,
-      "https://data-api.binance.vision/api/v3/ticker/24hr" + q
-    ], 1000);
-    if (d && +d.lastPrice > 0) {
-      return { price: +d.lastPrice, bid: +d.bidPrice || null, ask: +d.askPrice || null, changePct: +d.priceChangePercent || null, source: "Binance (PAXG)" };
+    const d = await upstreamJson(["https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP"]);
+    const it = d && d.code === "0" && d.data && d.data[0];
+    if (it && +it.last > 0) {
+      const open24 = +it.open24h || 0;
+      return { price: +it.last, bid: +it.bidPx || null, ask: +it.askPx || null, changePct: open24 > 0 ? ((+it.last / open24) - 1) * 100 : null, source: "OKX XAU perp" };
     }
-    throw new Error("paxg ticker empty");
+    throw new Error("okx ticker empty");
   } catch (e) {}
   try {
     const d = await upstreamJson(["https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSD"]);
@@ -219,11 +218,13 @@ async function goldTicker() {
     }
     throw new Error("bybit ticker empty");
   } catch (e) {}
-  const d = await upstreamJson(["https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP"]);
-  const it = d && d.code === "0" && d.data && d.data[0];
-  if (it && +it.last > 0) {
-    const open24 = +it.open24h || 0;
-    return { price: +it.last, bid: +it.bidPx || null, ask: +it.askPx || null, changePct: open24 > 0 ? ((+it.last / open24) - 1) * 100 : null, source: "OKX XAU perp" };
+  const q = "?symbol=PAXGUSDT";
+  const d = await cachedUpstream("t:PAXGUSDT", [
+    "https://api.binance.com/api/v3/ticker/24hr" + q,
+    "https://data-api.binance.vision/api/v3/ticker/24hr" + q
+  ], 1000);
+  if (d && +d.lastPrice > 0) {
+    return { price: +d.lastPrice, bid: +d.bidPrice || null, ask: +d.askPrice || null, changePct: +d.priceChangePercent || null, source: "Binance (PAXG)" };
   }
   throw new Error("all gold tickers failed");
 }
