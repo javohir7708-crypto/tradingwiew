@@ -168,65 +168,99 @@ async function cachedUpstream(key, urls, ttl) {
 const TF_BYBIT = { "1m": "1", "5m": "5", "15m": "15", "1H": "60", "4H": "240", "1D": "D", "1W": "W", "1M": "M" };
 const TF_OKX = { "1m": "1m", "5m": "5m", "15m": "15m", "1H": "1H", "4H": "4H", "1D": "1D", "1W": "1W", "1M": "1M" };
 const TF_BIN = { "1m": "1m", "5m": "5m", "15m": "15m", "1H": "1h", "4H": "4h", "1D": "1d", "1W": "1w", "1M": "1M" };
+/* Sticky manba: muvaffaqiyatli manba 10 daqiqagacha birinchida qoladi —
+   so'rovlar orasida OKX<->PAXG almashib, grafikda soxta "gap" hosil bo'lmaydi. */
+let goldSticky = { src: null, t: 0 };
+function goldOrder() {
+  const base = ["okx", "bybit", "paxg"];
+  if (goldSticky.src && Date.now() - goldSticky.t < 600000) {
+    return [goldSticky.src, ...base.filter(x => x !== goldSticky.src)];
+  }
+  return base;
+}
 async function goldKlines(tf, limit) {
-  // TradingView OANDA:XAUUSD (spot) bilan solishtiruv: TV narxi PAXG dan ~+25$,
-  // OKX XAU perp esa TV ga deyarli teng (perp premiumi PAXG diskontini yopadi).
-  // Tartib: OKX -> Bybit -> PAXG (zaxira).
-  try {
-    const url = "https://www.okx.com/api/v5/market/candles?instId=XAU-USDT-SWAP&bar=" + TF_OKX[tf] + "&limit=" + Math.min(limit, 300);
-    const d = await upstreamJson([url]);
-    if (d.code === "0" && Array.isArray(d.data) && d.data.length >= 20) {
-      const candles = d.data.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c)).sort((a, b) => a.t - b.t);
-      if (candles.length >= 20) return { source: "OKX XAU perp", candles };
+  const need = Math.max(1, Math.min(20, limit));
+  const attempts = {
+    okx: async () => {
+      const url = "https://www.okx.com/api/v5/market/candles?instId=XAU-USDT-SWAP&bar=" + TF_OKX[tf] + "&limit=" + Math.min(limit, 300);
+      const d = await upstreamJson([url]);
+      if (d.code === "0" && Array.isArray(d.data)) {
+        const candles = d.data.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c)).sort((a, b) => a.t - b.t);
+        if (candles.length >= need) return { source: "OKX XAU perp", candles };
+      }
+      throw new Error("okx empty");
+    },
+    bybit: async () => {
+      const url = "https://api.bybit.com/v5/market/kline?category=linear&symbol=XAUUSD&interval=" + TF_BYBIT[tf] + "&limit=" + Math.min(limit, 1000);
+      const d = await upstreamJson([url]);
+      const list = d && d.result && d.result.list;
+      if (d.retCode === 0 && Array.isArray(list)) {
+        const candles = list.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c)).sort((a, b) => a.t - b.t);
+        if (candles.length >= need) return { source: "Bybit XAUUSD", candles };
+      }
+      throw new Error("bybit empty");
+    },
+    paxg: async () => {
+      const q = "?symbol=PAXGUSDT&interval=" + TF_BIN[tf] + "&limit=" + limit;
+      const raw = await cachedUpstream("k:PAXGUSDT:" + TF_BIN[tf] + ":" + limit, [
+        "https://api.binance.com/api/v3/klines" + q,
+        "https://data-api.binance.vision/api/v3/klines" + q
+      ], 1000);
+      const candles = raw.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c));
+      if (candles.length >= 1) return { source: "Binance (PAXG)", candles };
+      throw new Error("paxg empty");
     }
-    throw new Error("okx empty");
-  } catch (e) {}
-  try {
-    const url = "https://api.bybit.com/v5/market/kline?category=linear&symbol=XAUUSD&interval=" + TF_BYBIT[tf] + "&limit=" + Math.min(limit, 1000);
-    const d = await upstreamJson([url]);
-    const list = d && d.result && d.result.list;
-    if (d.retCode === 0 && Array.isArray(list) && list.length >= 20) {
-      const candles = list.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c)).sort((a, b) => a.t - b.t);
-      if (candles.length >= 20) return { source: "Bybit XAUUSD", candles };
-    }
-    throw new Error("bybit empty");
-  } catch (e) {}
-  const q = "?symbol=PAXGUSDT&interval=" + TF_BIN[tf] + "&limit=" + limit;
-  const raw = await cachedUpstream("k:PAXGUSDT:" + TF_BIN[tf] + ":" + limit, [
-    "https://api.binance.com/api/v3/klines" + q,
-    "https://data-api.binance.vision/api/v3/klines" + q
-  ], 1000);
-  const candles = raw.map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })).filter(c => isFinite(c.c));
-  if (candles.length >= 1) return { source: "Binance (PAXG)", candles };
-  throw new Error("all gold sources failed");
+  };
+  let lastErr = null;
+  for (const name of goldOrder()) {
+    try {
+      const r = await attempts[name]();
+      goldSticky = { src: name, t: Date.now() };
+      return r;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("all gold sources failed");
 }
 async function goldTicker() {
-  try {
-    const d = await upstreamJson(["https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP"]);
-    const it = d && d.code === "0" && d.data && d.data[0];
-    if (it && +it.last > 0) {
-      const open24 = +it.open24h || 0;
-      return { price: +it.last, bid: +it.bidPx || null, ask: +it.askPx || null, changePct: open24 > 0 ? ((+it.last / open24) - 1) * 100 : null, source: "OKX XAU perp" };
+  const attempts = {
+    okx: async () => {
+      const d = await upstreamJson(["https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP"]);
+      const it = d && d.code === "0" && d.data && d.data[0];
+      if (it && +it.last > 0) {
+        const open24 = +it.open24h || 0;
+        return { price: +it.last, bid: +it.bidPx || null, ask: +it.askPx || null, changePct: open24 > 0 ? ((+it.last / open24) - 1) * 100 : null, source: "OKX XAU perp" };
+      }
+      throw new Error("okx ticker empty");
+    },
+    bybit: async () => {
+      const d = await upstreamJson(["https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSD"]);
+      const it = d && d.result && d.result.list && d.result.list[0];
+      if (d.retCode === 0 && it && +it.lastPrice > 0) {
+        return { price: +it.lastPrice, bid: +it.bid1 || null, ask: +it.ask1 || null, changePct: it.price24hPcnt != null ? +it.price24hPcnt * 100 : null, source: "Bybit XAUUSD" };
+      }
+      throw new Error("bybit ticker empty");
+    },
+    paxg: async () => {
+      const q = "?symbol=PAXGUSDT";
+      const d = await cachedUpstream("t:PAXGUSDT", [
+        "https://api.binance.com/api/v3/ticker/24hr" + q,
+        "https://data-api.binance.vision/api/v3/ticker/24hr" + q
+      ], 1000);
+      if (d && +d.lastPrice > 0) {
+        return { price: +d.lastPrice, bid: +d.bidPrice || null, ask: +d.askPrice || null, changePct: +d.priceChangePercent || null, source: "Binance (PAXG)" };
+      }
+      throw new Error("paxg ticker empty");
     }
-    throw new Error("okx ticker empty");
-  } catch (e) {}
-  try {
-    const d = await upstreamJson(["https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSD"]);
-    const it = d && d.result && d.result.list && d.result.list[0];
-    if (d.retCode === 0 && it && +it.lastPrice > 0) {
-      return { price: +it.lastPrice, bid: +it.bid1 || null, ask: +it.ask1 || null, changePct: it.price24hPcnt != null ? +it.price24hPcnt * 100 : null, source: "Bybit XAUUSD" };
-    }
-    throw new Error("bybit ticker empty");
-  } catch (e) {}
-  const q = "?symbol=PAXGUSDT";
-  const d = await cachedUpstream("t:PAXGUSDT", [
-    "https://api.binance.com/api/v3/ticker/24hr" + q,
-    "https://data-api.binance.vision/api/v3/ticker/24hr" + q
-  ], 1000);
-  if (d && +d.lastPrice > 0) {
-    return { price: +d.lastPrice, bid: +d.bidPrice || null, ask: +d.askPrice || null, changePct: +d.priceChangePercent || null, source: "Binance (PAXG)" };
+  };
+  let lastErr = null;
+  for (const name of goldOrder()) {
+    try {
+      const r = await attempts[name]();
+      goldSticky = { src: name, t: Date.now() };
+      return r;
+    } catch (e) { lastErr = e; }
   }
-  throw new Error("all gold tickers failed");
+  throw lastErr || new Error("all gold tickers failed");
 }
 
 /* ---------- API ---------- */

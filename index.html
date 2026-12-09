@@ -1211,13 +1211,12 @@ async function refreshCryptoTickers(){
       try{
         const gt = await apiFetch("/api/market/gold-ticker", {timeout:12000});
         const gx = SYMBOLS.XAUUSD;
-        if(gt && gt.price){
+        if(gt && gt.price && (!gt.source || !gx.source || gx.source==="DEMO" || gt.source===gx.source)){
           gx.livePrice = gt.price;
           gx.bid = gt.bid || null; gx.ask = gt.ask || null;
           if(gt.changePct!=null) gx.change = gt.changePct;
           gx.real = true;
           gx.spark.push(gt.price); gx.spark.shift();
-          if(gt.source) gx.source = gt.source;
         }
       }catch(e){}
     }
@@ -1289,8 +1288,9 @@ async function pollCurrent(){
     }
     if(s._goldProxy){
       const r = await apiFetch("/api/market/gold-klines?tf="+curTF+"&limit=3", {timeout:25000});
+      // Boshqa manba shamchalari seriyaga aralashmasin (soxta "gap" bo'lmasligi uchun)
+      if(r && r.source && s.source && r.source!==s.source) throw new Error("gold source mismatch");
       if(r && r.candles) mergeCandles(r.candles);
-      if(r && r.source){ s.source = r.source; setSourceBadge(); }
     } else if(s.binance){
       const fresh = await fetchBinanceKlines(s.binance, curTF, 3);
       mergeCandles(fresh);
